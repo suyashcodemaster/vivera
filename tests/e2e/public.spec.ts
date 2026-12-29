@@ -20,14 +20,22 @@ test.describe('public pages & responsive poster', () => {
     await expect(page.locator('.site-footer')).toContainText('Razorpay Test Mode');
     await jsOff.close();
 
-    for (const width of [320, 390, 768, 1440]) {
-      const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+    for (const width of [320, 390, 412, 768, 1440]) {
+      const ctx = await browser.newContext({
+        viewport: { width, height: 800 },
+        deviceScaleFactor: width === 412 ? 1.75 : 1,
+      });
       const p = await ctx.newPage();
       const apiCalls: string[] = [];
+      const posters: string[] = [];
       p.on('request', (req) => {
         if (req.url().includes('/api/')) apiCalls.push(req.url());
+        if (req.url().includes('vocalist-')) posters.push(req.url());
       });
       await p.goto('/');
+      if (width <= 412) expect(posters).toEqual([expect.stringContaining('vocalist-640')]);
+      await expect(p.locator('.show-stamp')).toHaveAccessibleName(/100 seats.*open seat map/i);
+      await expect(p.locator('.print-ticket')).toHaveAccessibleName(/vivera.*seat map/i);
       expect(apiCalls).toEqual([]); // No account/inventory requests on home
       const overflow = await p.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth + 1,
