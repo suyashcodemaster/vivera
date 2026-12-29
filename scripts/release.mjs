@@ -94,7 +94,7 @@ execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'assert-budget.mjs')]
 
 const wranglerBin = path.join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 const args = [wranglerBin, 'deploy'];
-if (!preview) {
+if (!preview || (secrets.FIREBASE_PROJECT_ID && secrets.FIREBASE_API_KEY)) {
   args.push('--secrets-file', secretsPath);
 }
 execFileSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit' });

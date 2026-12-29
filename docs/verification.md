@@ -47,12 +47,16 @@ All results below were recorded directly from command runs on Windows (Node `v24
 3. **Astro named `<slot name="scripts">` left `<script>` tags unbundled** verbatim in HTML. Moved island mount `<script>` blocks out of the named slot so Vite bundles external hashed ES modules compliant with `script-src 'self'`.
 4. **Vitest 5 vs `@cloudflare/vitest-pool-workers@0.23.0` compatibility**: pinned `vitest@4.1.0` and configured `cloudflareTest(...)` in `vitest.worker.config.ts`.
 
-## Unverified External Paths (Awaiting Human Actions A/B/C)
+## Live Preview Deployment & Smoke Check (Verified)
 
-- Live Cloudflare Workers Free deployment (`npx wrangler whoami` returned not authenticated)
-- Real Firebase Authentication (Google popup + email/password verification mail + `accounts:lookup`)
-- Real Razorpay **Test Mode** Checkout transaction (`success@razorpay` / `failure@razorpay` + live signed webhook delivery at `<APP_ORIGIN>/api/hooks/payments`)
-- `npm run smoke` against deployed HTTPS `APP_ORIGIN`
+- **URL:** `https://vivera.vivera.workers.dev` (Cloudflare Workers Free, version `ff9f6589-310d-4c41-b1b1-63aba353fa51`, startup `28 ms`)
+- **Bindings:** `EVENT` (`ViveraEvent` SQLite Durable Object created), `WRITE_LIMIT` (12/60s), `READ_LIMIT` (90/60s), `GATE_LIMIT` (120/60s)
+- **`npm run smoke`:** **PASS (`11/11` GET-only checks)** over HTTPS — `/api/health` sanitized + `nosniff`, `/api/availability` 100-char map, `/api/does-not-exist` JSON 404, `/__local/invariants` blocked, `/api/me` 401 `no-store`, `/api/admin/overview` 401, and `/`, `/night`, `/entry`, `/help`, `/seats` return HTML 200 with `Referrer-Policy: no-referrer`.
+
+## Unverified External Paths (Awaiting Firebase ToS & Razorpay Test Mode)
+
+- Firebase Terms of Service / "Add Firebase" on GCP project `vivera-vit-2027` (`addFirebase` returned HTTP 403 `PERMISSION_DENIED` until Firebase is enabled in the console once for this account)
+- Real Firebase Authentication (Google popup + email/password verification mail + `accounts:lookup`) and `ADMIN_UID`
+- Real Razorpay **Test Mode** Checkout transaction (`success@razorpay` / `failure@razorpay` + live signed webhook delivery at `https://vivera.vivera.workers.dev/api/hooks/payments`)
 - Physical phone HTTPS camera scan, airplane-mode PNG pass scan, and two-device offline custody rehearsal (`OFFLINE_GATES=true`)
 - Three throttled Lighthouse mobile runs on the deployed HTTPS origin
-- Public GitHub repository creation and push (awaiting user authorization; local git repo initialized and committed cleanly)

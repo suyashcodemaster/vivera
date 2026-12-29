@@ -1,6 +1,6 @@
 # Vivera BUILD Log
 
-- **Current step:** Complete local implementation, tests, build, budgets, dry-run, and documentation done. Awaiting Human Actions A/B/C for live cloud deployment.
+- **Current step:** Live locked preview deployed (`https://vivera.vivera.workers.dev`, smoke `11/11` PASS). GitHub repo published. Awaiting Firebase console ToS/"Add Firebase" on `vivera-vit-2027`, `ADMIN_UID`, and Razorpay Test Mode credentials.
 - **Repo root:** `e:/My Drive/Work/Learning-Coding/Submissions/vivera`
 - **Changed contracts:** Extracted `wrangler.jsonc` and `worker/sql/001.sql` verbatim; added `encodeRpcError`/`decodeRpcError` RPC boundary; pinned `vitest@4.1.0` for `@cloudflare/vitest-pool-workers@0.23.0`.
 - **Test commands / results:**

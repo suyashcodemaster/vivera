@@ -1,10 +1,10 @@
 # Vivera · 100 seats, one night
 
-**Status:** Local full-stack build, concurrency/payment/entry tests, accessibility checks, and bundle budgets are **verified**. Live HTTPS deployment URL will be added once Human Actions A & B (Cloudflare, Firebase Spark, Razorpay Test Mode) are connected and `npm run release` + `npm run smoke` pass.
+**Live HTTPS Preview (locked preview until Firebase Auth + Razorpay Test Mode are connected):** https://vivera.vivera.workers.dev
 
 - **Event (illustrative demo data):** VIT Vellore · Main Auditorium (demo) · Saturday, 20 February 2027 · Doors 17:30 IST · ₹199 per seat · **Razorpay Test Mode only**
-- **Repository:** Local git repository (`main`); ready for authorized GitHub publish (`gh repo create vivera --public --source=. --remote=origin --push`).
-- **Screenshot:** Capture synthetic pass screenshot from `/ticket` after live Test Mode deploy (not fabricated here).
+- **Repository:** https://github.com/suyashcodemaster/vivera
+- **Screenshot:** Capture synthetic pass screenshot from `/ticket` after Test Mode checkout is connected (not fabricated here).
 
 ## 90-Second Judge Walkthrough
 
