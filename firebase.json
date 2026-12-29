@@ -1,0 +1,15 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Vivera",
+        "supportEmail": "godofyou.cyber@gmail.com",
+        "authorizedRedirectUris": [
+          "https://vivera-vit-2027.firebaseapp.com/__/auth/handler",
+          "https://vivera.vivera.workers.dev"
+        ]
+      }
+    }
+  }
+}
