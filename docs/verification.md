@@ -1,68 +1,52 @@
-# Vivera Verification Log
+# Release verification
 
-All results below were recorded directly from command runs on Windows (Node `v24.19.0`, npm `11.17.0`, Wrangler `4.177.0`, Vitest `4.1.0`, Playwright Chromium) on **2026-12-29**.
+Application commit [a933c2c](https://github.com/suyashcodemaster/vivera/commit/a933c2c55ac96250713e80e14ea1e16b8bcf2496) was verified on 29 December 2026. The local environment was Windows with Node 24.19.0, Playwright Chromium, Wrangler 4.177.0 and Vitest 4.1.0.
 
-## Local Verification Matrix (Verified)
+## Automated checks
 
-| Command | Result | Key observed measurements |
-|---|---|---|
-| `npm run check` (`prepare` + `astro check` + `tsc --noEmit` + `prettier --check`) | PASS | `0` errors, `0` warnings, Prettier clean across all authored files |
-| `npm run test:unit` | PASS | `5/5` files, `16/16` tests (`305 ms`) |
-| `npm run test:worker` | PASS | `6/6` files, `11/11` tests (`2.95 s`) against real local `workerd` SQLite Durable Objects |
-| `npm run test:e2e` | PASS | `12/12` Playwright Chromium tests (`22.2 s`), incl. `6/6` axe WCAG 2A/2AA route audits (`0` serious/critical violations) |
-| `npm run test:load -- --users 500 --concurrency 100` | PASS | Scenario 1 (100 concurrent F04): `won=1, conflicts=99`, `p50=1227 ms, p95=1241 ms`. Scenario 2 (500 contend across 100 seats): `winners=100, queued=400, retries=0`, `hold p50=1164 ms, p95=1809 ms`. After 100 captures: `confirmed=100, tickets=100, grossPaise=1990000` (₹19,900), `remainingWaiting=0` |
-| `npm run build` (clean preview/prod mode) | PASS | `11` static Astro pages built in `971 ms`, fonts content-hashed, `_headers` and `scan-sw.js` (`10` precached entries) generated |
-| `npm run budget` | PASS | `/` = `7,408 B` gz total (limit `112,640 B`), `358 B` gz JS (limit `8,192 B`); `/seats` = `14,731 B` gz JS (limit `56,320 B`); zero forbidden cross-route imports or `tests/` imports |
-| `npx wrangler deploy --dry-run --outdir .wrangler/check` | PASS | `Total Upload: 1045.27 KiB / gzip: 177.91 KiB`; bindings `EVENT`, `WRITE_LIMIT`, `READ_LIMIT`, `GATE_LIMIT` verified |
+| Command | Result |
+| --- | --- |
+| `npm run check` | Astro checked 36 files with zero errors, warnings or hints. Both TypeScript projects and Prettier passed. |
+| `npm run test:unit` | 16 passed in 5 files |
+| `npm run test:worker` | 11 passed in 6 files |
+| `npm run test:e2e` | 19 passed, including axe scans on home, show guide, entry, help, seats and sign-in. No serious or critical axe violations were found on these pages. |
+| `npm run test:load -- --users 500 --concurrency 100` | 100 requests for F04 resulted in one hold and 99 conflicts. The 500-buyer run reached 100 seats and 400 queued. It issued 100 tickets representing ₹19,900 in fixture payments. |
+| `npm run build` and `npm run budget` | Passed production build, isolation and size limits |
+| `npx wrangler deploy --dry-run --outdir .wrangler/check` | Passed with the existing event object, three rate limits and the public origin |
+| `npm run smoke` | 14 of 14 read-only checks passed on each of the public and original hosts after propagation |
 
-## SQLite Invariant Assertions (Verified after every load scenario)
+The load test ran locally. It found 100 seeded seats and zero foreign-key violations, duplicate seats, duplicate users, missing confirmed tickets, invalid active tickets or bad admissions. This checks correctness under contention. It does not measure Cloudflare production capacity.
 
-- `seedSeats`: `100`
-- `foreignKeyViolations` (`PRAGMA foreign_key_check`): `0`
-- `dupSeats`: `0`
-- `dupUsers`: `0`
-- `confirmedWithoutTicket`: `0`
-- `invalidActiveTickets`: `0`
-- `badAdmissions`: `0`
+Browser coverage includes zero-JavaScript rendering, narrow layouts, reduced motion, a pausable marquee, stable seat targets during pointer motion, calendar and gate links, slow and failed availability reads, login with a selected seat, the two-buyer race, duplicate-proof order retries, a failed and retried checkout, QR issue, repeat-scan blocking and staff authorization. Payment and identity flows in this suite use local fixtures.
 
-## Route Gzipped Asset Closure
+## Compressed entry sizes in bytes
 
-| Route | HTML gz | CSS gz | JS gz | Total 1st-party gz |
-|---|---:|---:|---:|---:|
-| `/` | 2,992 B | 4,058 B | 358 B | 7,408 B |
-| `/night` | 3,463 B | 4,058 B | 204 B | 7,725 B |
-| `/entry` | 2,080 B | 4,058 B | 204 B | 6,342 B |
-| `/help` | 2,829 B | 4,058 B | 204 B | 7,091 B |
-| `/login` | 1,570 B | 4,392 B | 13,861 B | 19,823 B |
-| `/seats` | 1,506 B | 4,392 B | 14,731 B | 20,629 B |
-| `/checkout` | 761 B | 4,392 B | 16,127 B | 21,280 B |
-| `/ticket` | 1,528 B | 4,392 B | 14,890 B | 20,810 B |
-| `/ops` | 817 B | 3,458 B | 13,491 B | 17,766 B |
-| `/scan` | 678 B | 3,400 B | 12,260 B | 16,338 B |
+| Page | HTML | CSS | JS | Total |
+| --- | ---: | ---: | ---: | ---: |
+| `/` | 5,655 | 6,837 | 814 | 13,306 |
+| `/night` | 2,327 | 4,934 | 280 | 7,541 |
+| `/entry` | 2,317 | 4,934 | 280 | 7,531 |
+| `/help` | 2,833 | 4,934 | 280 | 8,047 |
+| `/login` | 3,011 | 6,939 | 14,338 | 24,288 |
+| `/seats` | 1,766 | 6,939 | 17,500 | 26,205 |
+| `/checkout` | 851 | 6,939 | 17,079 | 24,869 |
+| `/ticket` | 1,739 | 6,939 | 15,734 | 24,412 |
+| `/ops` | 838 | 4,579 | 15,962 | 21,379 |
+| `/scan` | 817 | 4,102 | 12,916 | 17,835 |
 
-## Defects Found & Fixed During Verification
+These are the HTML and directly linked first-party styles and scripts in `bundle-report.json`. Fonts, responsive images, module dependencies and lazy vendor libraries are separate. The WebP poster is 79,044 bytes at 640 px or 227,502 bytes at 1120 px. The homepage makes no API requests. These sizes are not a measured page-load duration.
 
-1. **Durable Object RPC stripped custom `HttpError` class**, turning `403`/`409`/`404` into `503` across the Worker↔DO boundary. Fixed with `encodeRpcError`/`decodeRpcError` in `worker/headers.ts` and `this.rpc(...)` wrapping all 27 RPC methods in `worker/event.ts`.
-2. **CSS cascade order in `src/styles/booking.css`** placed `.seat-grid-mobile { display: grid; }` after the `720px` media query hiding it on desktop. Moved `.seat-grid-mobile` above `@media (min-width: 720px)`.
-3. **Astro named `<slot name="scripts">` left `<script>` tags unbundled** verbatim in HTML. Moved island mount `<script>` blocks out of the named slot so Vite bundles external hashed ES modules compliant with `script-src 'self'`.
-4. **Vitest 5 vs `@cloudflare/vitest-pool-workers@0.23.0` compatibility**: pinned `vitest@4.1.0` and configured `cloudflareTest(...)` in `vitest.worker.config.ts`.
+## Live verification
 
-## Phase 5 Minimization & Bug-Fix Pass (Verified)
+- [Cloudflare Pages](https://vivera.pages.dev) serves production deployment `b78aeeca`. The Worker version is `fc71f356-e5e9-4523-b904-cd54b51ccb28`. Both health checks returned build `a933c2c` and Test Mode. The deployment-specific preview host returned HTTP 403 for the booking API.
+- The HTTPS checks cover health, availability, JSON 404, blocked local endpoints, unauthorized personal and organizer endpoints, security headers, production login and checkout bundles, calendar and homepage links.
+- Desktop and narrow-screen checks on the public hostname showed live availability with 100 free, zero held and zero booked. The F04 preview showed Gate 2 and continued to sign-in without creating a hold. Google sign-in reached the Google identifier page. No account was selected.
+- When reserving the hostname, Wrangler delegated a Pages command to Workers and published a local frontend for about a minute. The production Worker had no local fixture handlers. The prior version was restored and all 11 previous smoke checks passed. The local build is now isolated and both releases check their assets. During the final rollout one Worker check briefly saw an old sign-in asset and the Pages hostname initially timed out. Both hosts subsequently passed all 14 checks.
 
-- **Files removed (`5`):** `worker/commands.ts`, `worker/migrate.ts` (inlined into `worker/event.ts`), `src/components/Masthead.astro` (inlined into `src/layouts/Shell.astro`), `src/components/Notice.astro` (unused), `src/client/countdown.ts` (merged into `src/shared/clock.ts`).
-- **Bugs fixed during cleanup:** `worker/payments.ts` `applyRemainingDuplicates` FK/validation ordering bug, `RECHECK` milestone lease/completion race in `worker/reconcile.ts` + `worker/event.ts`, deferred throttled WebSocket broadcast alarm + `alarmScheduleChain` rejection recovery in `worker/event.ts`, and `rpcAdminResolveCase` replay returning stored `closed_ms`.
-- **Re-verified results:** `npm run check` (`35 files`, `0` errors, `0` warnings, `0` hints, Prettier clean), `test:unit` (`5/5`, `16/16`), `test:worker` (`6/6`, `11/11`), `test:e2e` (`12/12` incl. 6 axe audits), `test:load -- --users 500 --concurrency 100` (F04 `won=1, conflicts=99`, 500 contend `100/400`, `100` tickets / `₹19,900` gross, all SQL invariants clean), `build` + `budget` (`/` `7,401 B` gz total / `358 B` gz JS; `/seats` `14,870 B` gz JS), `wrangler deploy --dry-run` (`1040.03 KiB / gzip: 178.30 KiB`).
+## Organizer rehearsal
 
-## Live Production Test Mode Deployment & Smoke Check (Verified)
+- Validate the venue, set times, gate directions and help-desk arrangements. The poster shows a fictional performer. Confirm access to [Operations](https://vivera.pages.dev/ops) with the organizer account.
+- When ready for a controlled sales opening, run one successful and one failed Razorpay Test Mode flow and check the signed webhook, pass, recovery and totals. Keep the existing Worker webhook URL unchanged.
+- Test a saved pass on a physical phone, including airplane mode, and verify the assigned gate admits it exactly once. Rehearse offline custody separately before enabling it.
 
-- **URL:** `https://vivera.vivera.workers.dev` (Cloudflare Workers Free, Version ID `c4c5c29f-3700-4443-95ed-31a065d7e72a`, startup `12 ms`, Firebase Auth enabled for `vivera-vit-2027`)
-- **Bindings & Secrets:** `EVENT` (`ViveraEvent` SQLite Durable Object), `WRITE_LIMIT` (12/60s), `READ_LIMIT` (90/60s), `GATE_LIMIT` (120/60s), and all 10 secrets set (`APP_ORIGIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `ADMIN_UID`, `RAZORPAY_KEY_ID` (`rzp_test_*`), `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_ACCOUNT_ID`, `PASS_KEY`, `OFFLINE_GATES=false`).
-- **Google Sign-In fix (`6110b96`):** Detached inherited `_headers` rules with `! Content-Security-Policy` / `! Cache-Control` / `! Permissions-Policy` (fixing Cloudflare header stacking that blocked `apis.google.com/js/api.js`), preloaded/cached Firebase Auth on `/login` mount, confirmed `vivera.vivera.workers.dev` authorized in Firebase (`createAuthUri` HTTP `200`), and verified in headless Chromium that **Continue with Google** opens `https://accounts.google.com/v3/signin/identifier` with zero error banners on `/login`.
-- **`npm run smoke`:** **PASS (`11/11` GET-only checks)** over HTTPS — `/api/health` sanitized + `nosniff`, `/api/availability` 100-char map, `/api/does-not-exist` JSON 404, `/__local/invariants` blocked, `/api/me` 401 `no-store`, `/api/admin/overview` 401, and `/`, `/night`, `/entry`, `/help`, `/seats` return HTML 200 with `Referrer-Policy: no-referrer`.
-
-## Remaining Manual QA Checks
-
-- Sign in as `ADMIN_UID` on `/ops`, verify admin overview and controls, and assign a gate volunteer if testing entry scanning
-- Real Razorpay **Test Mode** Checkout transaction (`success@razorpay` / `failure@razorpay` + live signed webhook delivery at `https://vivera.vivera.workers.dev/api/hooks/payments`)
-- Physical phone HTTPS camera scan, airplane-mode PNG pass scan, and two-device offline custody rehearsal (`OFFLINE_GATES=true`)
-- Three throttled Lighthouse mobile runs on the deployed HTTPS origin
+[Earlier verification evidence and fixes](https://github.com/suyashcodemaster/vivera/blob/b00bf27/docs/verification.md) are retained in Git history.
