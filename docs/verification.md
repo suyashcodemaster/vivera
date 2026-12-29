@@ -53,15 +53,16 @@ All results below were recorded directly from command runs on Windows (Node `v24
 - **Bugs fixed during cleanup:** `worker/payments.ts` `applyRemainingDuplicates` FK/validation ordering bug, `RECHECK` milestone lease/completion race in `worker/reconcile.ts` + `worker/event.ts`, deferred throttled WebSocket broadcast alarm + `alarmScheduleChain` rejection recovery in `worker/event.ts`, and `rpcAdminResolveCase` replay returning stored `closed_ms`.
 - **Re-verified results:** `npm run check` (`35 files`, `0` errors, `0` warnings, `0` hints, Prettier clean), `test:unit` (`5/5`, `16/16`), `test:worker` (`6/6`, `11/11`), `test:e2e` (`12/12` incl. 6 axe audits), `test:load -- --users 500 --concurrency 100` (F04 `won=1, conflicts=99`, 500 contend `100/400`, `100` tickets / `₹19,900` gross, all SQL invariants clean), `build` + `budget` (`/` `7,401 B` gz total / `358 B` gz JS; `/seats` `14,870 B` gz JS), `wrangler deploy --dry-run` (`1040.03 KiB / gzip: 178.30 KiB`).
 
-## Live Preview Deployment & Smoke Check (Verified)
+## Live Production Test Mode Deployment & Smoke Check (Verified)
 
-- **URL:** `https://vivera.vivera.workers.dev` (Cloudflare Workers Free, Firebase Auth enabled for `vivera-vit-2027`)
-- **Bindings:** `EVENT` (`ViveraEvent` SQLite Durable Object), `WRITE_LIMIT` (12/60s), `READ_LIMIT` (90/60s), `GATE_LIMIT` (120/60s), secrets (`APP_ORIGIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `PASS_KEY`, `RAZORPAY_WEBHOOK_SECRET`, `OFFLINE_GATES`)
+- **URL:** `https://vivera.vivera.workers.dev` (Cloudflare Workers Free, Version ID `c4c5c29f-3700-4443-95ed-31a065d7e72a`, startup `12 ms`, Firebase Auth enabled for `vivera-vit-2027`)
+- **Bindings & Secrets:** `EVENT` (`ViveraEvent` SQLite Durable Object), `WRITE_LIMIT` (12/60s), `READ_LIMIT` (90/60s), `GATE_LIMIT` (120/60s), and all 10 secrets set (`APP_ORIGIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `ADMIN_UID`, `RAZORPAY_KEY_ID` (`rzp_test_*`), `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_ACCOUNT_ID`, `PASS_KEY`, `OFFLINE_GATES=false`).
+- **Google Sign-In fix (`6110b96`):** Detached inherited `_headers` rules with `! Content-Security-Policy` / `! Cache-Control` / `! Permissions-Policy` (fixing Cloudflare header stacking that blocked `apis.google.com/js/api.js`), preloaded/cached Firebase Auth on `/login` mount, confirmed `vivera.vivera.workers.dev` authorized in Firebase (`createAuthUri` HTTP `200`), and verified in headless Chromium that **Continue with Google** opens `https://accounts.google.com/v3/signin/identifier` with zero error banners on `/login`.
 - **`npm run smoke`:** **PASS (`11/11` GET-only checks)** over HTTPS — `/api/health` sanitized + `nosniff`, `/api/availability` 100-char map, `/api/does-not-exist` JSON 404, `/__local/invariants` blocked, `/api/me` 401 `no-store`, `/api/admin/overview` 401, and `/`, `/night`, `/entry`, `/help`, `/seats` return HTML 200 with `Referrer-Policy: no-referrer`.
 
-## Unverified External Paths (Awaiting `ADMIN_UID` & Razorpay Test Mode)
+## Remaining Manual QA Checks
 
-- Real Firebase Authentication sign-in check on `https://vivera.vivera.workers.dev/login` (add `vivera.vivera.workers.dev` to Firebase Authorized Domains if not added yet) and setting `ADMIN_UID`
+- Sign in as `ADMIN_UID` on `/ops`, verify admin overview and controls, and assign a gate volunteer if testing entry scanning
 - Real Razorpay **Test Mode** Checkout transaction (`success@razorpay` / `failure@razorpay` + live signed webhook delivery at `https://vivera.vivera.workers.dev/api/hooks/payments`)
 - Physical phone HTTPS camera scan, airplane-mode PNG pass scan, and two-device offline custody rehearsal (`OFFLINE_GATES=true`)
 - Three throttled Lighthouse mobile runs on the deployed HTTPS origin
