@@ -95,10 +95,12 @@ function writeHeaders() {
     "default-src 'self'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ws: wss:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
   const loginCsp =
     "default-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://apis.google.com https://*.firebaseapp.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.googleapis.com https://*.firebaseapp.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  const authApiCsp =
+    "default-src 'self'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://apis.google.com; connect-src 'self' ws: wss: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.googleapis.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
   const checkoutCsp =
-    "default-src 'self'; img-src 'self' data: blob: https://cdn.razorpay.com; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://checkout.razorpay.com; connect-src 'self' ws: wss: https://api.razorpay.com https://lumberjack.razorpay.com https://checkout.razorpay.com; frame-src https://api.razorpay.com https://checkout.razorpay.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    "default-src 'self'; img-src 'self' data: blob: https://cdn.razorpay.com; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://checkout.razorpay.com https://apis.google.com; connect-src 'self' ws: wss: https://api.razorpay.com https://lumberjack.razorpay.com https://checkout.razorpay.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.googleapis.com; frame-src https://api.razorpay.com https://checkout.razorpay.com https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
   const scanCsp =
-    "default-src 'self'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self' ws: wss:; media-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    "default-src 'self'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://apis.google.com; worker-src 'self'; connect-src 'self' ws: wss: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.googleapis.com; media-src 'self' blob:; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
   const headers = [
     '/*',
@@ -111,31 +113,51 @@ function writeHeaders() {
     '  Cache-Control: public, max-age=0, must-revalidate',
     '',
     '/_astro/*',
+    '  ! Cache-Control',
     '  Cache-Control: public, max-age=31536000, immutable',
     '',
     '/fonts/*',
+    '  ! Cache-Control',
     '  Cache-Control: public, max-age=31536000, immutable',
     '',
     '/login',
+    '  ! Content-Security-Policy',
     `  Content-Security-Policy: ${loginCsp}`,
+    '  ! Cache-Control',
     '  Cache-Control: private, no-store',
     '',
+    '/seats',
+    '  ! Content-Security-Policy',
+    `  Content-Security-Policy: ${authApiCsp}`,
+    '',
     '/checkout',
+    '  ! Content-Security-Policy',
     `  Content-Security-Policy: ${checkoutCsp}`,
+    '  ! Cache-Control',
     '  Cache-Control: private, no-store',
     '',
     '/ticket',
+    '  ! Content-Security-Policy',
+    `  Content-Security-Policy: ${authApiCsp}`,
+    '  ! Cache-Control',
     '  Cache-Control: private, no-store',
     '',
     '/ops',
+    '  ! Content-Security-Policy',
+    `  Content-Security-Policy: ${authApiCsp}`,
+    '  ! Cache-Control',
     '  Cache-Control: private, no-store',
     '',
     '/scan',
+    '  ! Permissions-Policy',
     '  Permissions-Policy: camera=(self), microphone=(), geolocation=()',
+    '  ! Content-Security-Policy',
     `  Content-Security-Policy: ${scanCsp}`,
+    '  ! Cache-Control',
     '  Cache-Control: private, no-store',
     '',
     '/scan-sw.js',
+    '  ! Cache-Control',
     '  Cache-Control: public, max-age=0, must-revalidate',
     '',
   ].join('\n');

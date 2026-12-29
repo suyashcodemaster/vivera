@@ -25,18 +25,40 @@ export function hasFirebaseConfig(): boolean {
   return getFirebaseConfig() !== null;
 }
 
-async function getFirebaseAuth() {
+interface FirebaseAuthContext {
+  auth: import('firebase/auth').Auth;
+  authMod: typeof import('firebase/auth');
+}
+
+let cachedAuth: FirebaseAuthContext | null = null;
+let authLoadPromise: Promise<FirebaseAuthContext> | null = null;
+
+async function getFirebaseAuth(): Promise<FirebaseAuthContext> {
+  if (cachedAuth) return cachedAuth;
+  if (authLoadPromise) return authLoadPromise;
   const cfg = getFirebaseConfig();
   if (!cfg) {
     throw new Error('FIREBASE_NOT_CONFIGURED');
   }
-  const [{ initializeApp, getApps }, authMod] = await Promise.all([
-    import('firebase/app'),
-    import('firebase/auth'),
-  ]);
-  const app = getApps().length > 0 ? getApps()[0] : initializeApp(cfg);
-  const auth = authMod.getAuth(app);
-  return { auth, authMod };
+  authLoadPromise = Promise.all([import('firebase/app'), import('firebase/auth')])
+    .then(([{ initializeApp, getApps }, authMod]) => {
+      const app = getApps().length > 0 ? getApps()[0] : initializeApp(cfg);
+      const auth = authMod.getAuth(app);
+      cachedAuth = { auth, authMod };
+      return cachedAuth;
+    })
+    .catch((err) => {
+      authLoadPromise = null;
+      throw err;
+    });
+  return authLoadPromise;
+}
+
+export function preloadFirebaseAuth(): void {
+  if (!hasFirebaseConfig() || cachedAuth || authLoadPromise) return;
+  void getFirebaseAuth().catch(() => {
+    // Retry lazily on user action
+  });
 }
 
 async function exchangeTokenForSession(idToken: string): Promise<SessionDto> {
@@ -48,14 +70,20 @@ async function exchangeTokenForSession(idToken: string): Promise<SessionDto> {
   return res.data;
 }
 
-export async function signInWithGooglePopup(): Promise<SessionDto> {
-  const { auth, authMod } = await getFirebaseAuth();
+function startGooglePopup({ auth, authMod }: FirebaseAuthContext): Promise<SessionDto> {
   const provider = new authMod.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const cred = await authMod.signInWithPopup(auth, provider);
-  await authMod.reload(cred.user);
-  const token = await cred.user.getIdToken(true);
-  return exchangeTokenForSession(token);
+  const credPromise = authMod.signInWithPopup(auth, provider);
+  return credPromise.then(async (cred) => {
+    await authMod.reload(cred.user);
+    const token = await cred.user.getIdToken(true);
+    return exchangeTokenForSession(token);
+  });
+}
+
+export function signInWithGooglePopup(): Promise<SessionDto> {
+  if (cachedAuth) return startGooglePopup(cachedAuth);
+  return getFirebaseAuth().then(startGooglePopup);
 }
 
 export async function signInWithEmail(

@@ -5,6 +5,7 @@ import {
   createAccountWithEmail,
   hasFirebaseConfig,
   isLocalFixtureMode,
+  preloadFirebaseAuth,
   resendVerificationEmail,
   sendResetEmail,
   signInWithEmail,
@@ -60,6 +61,10 @@ export function Login() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (configured) preloadFirebaseAuth();
+  }, [configured]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -380,6 +385,9 @@ function mapAuthError(err: unknown): string {
   const code = (err as { code?: string })?.code ?? '';
   if (code === 'auth/popup-blocked') {
     return 'Browser blocked the Google popup. Allow popups for this site or use email sign-in.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return 'This domain is not authorized in Firebase Authentication (Settings → Authorized domains).';
   }
   if (code === 'auth/popup-closed-by-user') {
     return 'Sign-in popup was closed before completing.';
