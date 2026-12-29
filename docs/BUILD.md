@@ -2,7 +2,7 @@
 
 ## Current release
 
-- [Public website](https://vivera.pages.dev) and [source](https://github.com/suyashcodemaster/vivera) on main. Application build `a933c2c` was based on `b00bf27`. Pages production deployment `b78aeeca` fronts Worker `fc71f356-e5e9-4523-b904-cd54b51ccb28`.
+- [Public website](https://vivera.pages.dev) and [source](https://github.com/suyashcodemaster/vivera) on main. Application build `2cf2f8a` was based on `b00bf27`. Pages production deployment `9e3b9e01` fronts Worker `7ca828c2-2f39-4f3a-b31c-02c7f0e3dba1`.
 - The original Worker still owns the single SQLite Durable Object `vivera-v1`, payment webhook, secrets, and QR signing key. No data migration. Keep both authorized hosts in Firebase. The public host is explicitly allowed in the Worker and Pages forwards only `/api/*` to service `BOOKING`. Sessions are per hostname.
 - Sales remain in `PREVIEW` by organizer choice. There were 100 free, zero held and zero confirmed seats at verification. Leave sales, doors, staff roles and offline custody under organizer control. Use only Razorpay Test Mode.
 - The redesign includes the concert poster, interactive timetable, calendar, gate guide, shareable 2D seat preview, deliberate hold confirmation, payment retries, ticket export and organizer activity. Original design and engineering constraints are in the supplied Vivera blueprint. The repository records event settings in `src/event.ts`, design rationale in [decisions](decisions.md) and the artwork prompt in [artwork](artwork.md).

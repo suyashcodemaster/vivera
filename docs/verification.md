@@ -1,6 +1,6 @@
 # Release verification
 
-Application commit [a933c2c](https://github.com/suyashcodemaster/vivera/commit/a933c2c55ac96250713e80e14ea1e16b8bcf2496) was verified on 29 December 2026. The local environment was Windows with Node 24.19.0, Playwright Chromium, Wrangler 4.177.0 and Vitest 4.1.0.
+Application commit [2cf2f8a](https://github.com/suyashcodemaster/vivera/commit/2cf2f8a1df7f07f1a4a39eb0f9d1314c03b657c0) was verified on 29 December 2026. The local environment was Windows with Node 24.19.0, Playwright Chromium, Wrangler 4.177.0 and Vitest 4.1.0.
 
 ## Automated checks
 
@@ -23,11 +23,11 @@ Browser coverage includes zero-JavaScript rendering, narrow layouts, reduced mot
 
 | Page | HTML | CSS | JS | Total |
 | --- | ---: | ---: | ---: | ---: |
-| `/` | 5,655 | 6,837 | 814 | 13,306 |
+| `/` | 5,640 | 6,837 | 814 | 13,291 |
 | `/night` | 2,327 | 4,934 | 280 | 7,541 |
 | `/entry` | 2,317 | 4,934 | 280 | 7,531 |
 | `/help` | 2,833 | 4,934 | 280 | 8,047 |
-| `/login` | 3,011 | 6,939 | 14,338 | 24,288 |
+| `/login` | 2,983 | 6,939 | 14,338 | 24,260 |
 | `/seats` | 1,766 | 6,939 | 17,500 | 26,205 |
 | `/checkout` | 851 | 6,939 | 17,079 | 24,869 |
 | `/ticket` | 1,739 | 6,939 | 15,734 | 24,412 |
@@ -36,9 +36,13 @@ Browser coverage includes zero-JavaScript rendering, narrow layouts, reduced mot
 
 These are the HTML and directly linked first-party styles and scripts in `bundle-report.json`. Fonts, responsive images, module dependencies and lazy vendor libraries are separate. The WebP poster is 79,044 bytes at 640 px or 227,502 bytes at 1120 px. The homepage makes no API requests. These sizes are not a measured page-load duration.
 
+## Mobile image delivery
+
+The first mobile audit picked the 227,502-byte desktop image on a 412-pixel screen. The deployed picture now explicitly selects the 79,044-byte asset on screens up to 540 CSS pixels wide, saving 148,458 bytes per cold image request. The public browser test checks the actual network requests at 320, 390 and 412 CSS pixels, including a 1.75 device pixel ratio at 412. The test also checks the accessible names for both seat links.
+
 ## Live verification
 
-- [Cloudflare Pages](https://vivera.pages.dev) serves production deployment `b78aeeca`. The Worker version is `fc71f356-e5e9-4523-b904-cd54b51ccb28`. Both health checks returned build `a933c2c` and Test Mode. The deployment-specific preview host returned HTTP 403 for the booking API.
+- [Cloudflare Pages](https://vivera.pages.dev) serves production deployment `9e3b9e01`. The Worker version is `7ca828c2-2f39-4f3a-b31c-02c7f0e3dba1`. Both health checks returned build `2cf2f8a` and Test Mode. The deployment-specific preview host returned HTTP 403 for the booking API.
 - The HTTPS checks cover health, availability, JSON 404, blocked local endpoints, unauthorized personal and organizer endpoints, security headers, production login and checkout bundles, calendar and homepage links.
 - Desktop and narrow-screen checks on the public hostname showed live availability with 100 free, zero held and zero booked. The F04 preview showed Gate 2 and continued to sign-in without creating a hold. Google sign-in reached the Google identifier page. No account was selected.
 - When reserving the hostname, Wrangler delegated a Pages command to Workers and published a local frontend for about a minute. The production Worker had no local fixture handlers. The prior version was restored and all 11 previous smoke checks passed. The local build is now isolated and both releases check their assets. During the final rollout one Worker check briefly saw an old sign-in asset and the Pages hostname initially timed out. Both hosts subsequently passed all 14 checks.
