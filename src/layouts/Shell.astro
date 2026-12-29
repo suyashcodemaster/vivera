@@ -23,7 +23,8 @@ const {
   exitLabel = 'Exit',
   stickyStrip = false,
 } = Astro.props;
-const currentPath = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+// File output gives the homepage a build-time path of /index.html.
+const currentPath = Astro.url.pathname.replace(/\.html$/, '').replace(/\/(?:index)?$/, '') || '/';
 const nav = [
   { href: '/', label: 'Home' },
   { href: '/night', label: 'The night' },

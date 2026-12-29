@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type WebSocketRoute } from '@playwright/test';
 
 test.describe('payment failure, retry, and pass generation', () => {
   test.beforeEach(async ({ request }) => {
@@ -11,6 +11,8 @@ test.describe('payment failure, retry, and pass generation', () => {
     await page.goto('/login?next=/seats');
     await page.getByRole('button', { name: /VIT Student A/ }).click();
     await page.getByRole('button', { name: /Suggest best/ }).click();
+    const checkoutSocket = Promise.withResolvers<WebSocketRoute>();
+    await page.routeWebSocket('**/api/live', (socket) => checkoutSocket.resolve(socket));
     await page.getByRole('button', { name: /Hold E05 for 5 min/ }).click();
     await page.getByRole('button', { name: /Pay ₹199/ }).click();
 
@@ -29,8 +31,10 @@ test.describe('payment failure, retry, and pass generation', () => {
     );
     await page.route('**/api/verify', async (route) => {
       const response = await route.fetch();
-      // Returning to the tab refreshes /me even if the WebSocket is still connecting.
-      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      // Deliver the server notification before releasing its HTTP reply. No
+      // browser evaluation is needed while the new document is in flight.
+      const { rev, nowMs } = await response.json();
+      (await checkoutSocket.promise).send(JSON.stringify({ type: 'refreshMe', rev, nowMs }));
       await requested.promise;
       await route.fulfill({ response });
     });

@@ -11,6 +11,11 @@ test.describe('public pages & responsive poster', () => {
     const page = await jsOff.newPage();
     const res = await page.goto('/');
     expect(res?.status()).toBe(200);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      'https://vivera.pages.dev/',
+    );
+    await expect(page.locator('.desktop-nav a[href="/"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('heading', { name: 'VIVERA' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Choose your seat/i }).first()).toBeVisible();
     await expect(page.getByText(/Sat, 20 Feb 2027/)).toBeVisible();
