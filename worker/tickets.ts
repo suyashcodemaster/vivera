@@ -4,7 +4,7 @@ import { seatToGate, seatToLabel } from '../src/shared/seat.ts';
 import { BASE32_CROCKFORD, idSuffix } from '../src/shared/validation.ts';
 import { writeAudit } from './audit.ts';
 import { bumpRev, type ClaimRow, type PaymentRow, type SqlExec, type TicketRow } from './db.ts';
-import { base64UrlToBytes, bytesToBase64Url, sha256Base64Url } from './limits.ts';
+import { base64UrlToBytes, bytesToBase64Url } from './limits.ts';
 
 async function importPassHmacKey(passKeyBase64Url: string): Promise<CryptoKey> {
   const raw = base64UrlToBytes(passKeyBase64Url);
@@ -53,10 +53,6 @@ export async function verifyPassTag(
 
 export function buildQrString(gate: Gate, ticketId: string, tag: string): string {
   return `VV1.${gate}.${ticketId.toLowerCase()}.${tag}`;
-}
-
-export async function computeQrDigest(qr: string): Promise<string> {
-  return sha256Base64Url(new TextEncoder().encode(qr));
 }
 
 export function allocateUniqueRef(sql: SqlExec): string {

@@ -71,8 +71,6 @@
   --margin-x: 16px;
 
   --t-fast: 90ms;
-  --t-panel: 150ms;
-  --t-intro: 320ms;
 }
 
 @media (min-width: 640px) {

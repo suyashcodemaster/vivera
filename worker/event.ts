@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
-import { RECOVER_THROTTLE_MS } from '../src/shared/clock.ts';
+import { COMMAND_TTL_MS, RECOVER_THROTTLE_MS } from '../src/shared/clock.ts';
 import type { AdminSearchView, Gate, OfflineEventDto, SalesState } from '../src/shared/contract.ts';
 import { seatToGate, seatToLabel } from '../src/shared/seat.ts';
+import { isEmailEligible } from '../src/shared/validation.ts';
 import {
   createAdminCaseInTx,
   enqueueAdminReconcileInTx,
@@ -13,7 +14,6 @@ import {
   updateSettingsInTx,
 } from './admin.ts';
 import { writeAudit } from './audit.ts';
-import { lookupCommand, pruneExpiredCommands, saveCommand } from './commands.ts';
 import {
   createLoanInTx,
   getManifestForLoan,
@@ -25,6 +25,7 @@ import {
   buildMeDto,
   getAvailabilityDto,
   getClaimById,
+  getConfig,
   getQueuePosition,
   getUserByUid,
   resolveRole,
@@ -34,12 +35,12 @@ import {
   type Env,
   type OrderRow,
   type PaymentGatewayAdapter,
+  type SqlExec,
 } from './db.ts';
 import { processDeskRedeem, processQrScan } from './gate.ts';
 import { encodeRpcError, HttpError } from './headers.ts';
 import { enqueueJobInTx, holdSeatInTx, processDueClaimsInTx } from './inventory.ts';
 import { claimDueJobsInTx, completeJobInTx, computeNextAlarmMs, retryJobInTx } from './jobs.ts';
-import { runMigrations } from './migrate.ts';
 import { closeQueueBatchInTx, joinQueueInTx, leaveQueueInTx } from './queue.ts';
 import { RazorpayGateway, verifyCheckoutSignature } from './razorpay.ts';
 import {
@@ -48,9 +49,134 @@ import {
   runRefundJob,
   runVerifyOrRecheckJob,
 } from './reconcile.ts';
+import { SCHEMA_001_SQL } from './schema.generated.ts';
 import { StreamHub, type SocketAttachment } from './stream.ts';
 import { getOwnerTicketDto } from './tickets.ts';
 import { ingestWebhookInTx, type ParsedWebhook } from './webhook.ts';
+
+interface CommandPointer {
+  kind: string;
+  id: string;
+  http: number;
+  code?: string;
+}
+
+function lookupCommand(
+  sql: SqlExec,
+  uid: string,
+  idem: string,
+  fingerprint: string,
+  nowMs: number,
+): CommandPointer | null {
+  const row = sql
+    .exec<{ fingerprint: string; result: string; expires_ms: number }>(
+      'SELECT fingerprint, result, expires_ms FROM commands WHERE uid = ? AND idem = ?',
+      uid,
+      idem,
+    )
+    .toArray()[0];
+  if (!row) return null;
+  if (row.expires_ms <= nowMs) {
+    // Expired cache entry; allow cleanup and fresh evaluation (permanent business keys still protect state).
+    sql.exec('DELETE FROM commands WHERE uid = ? AND idem = ?', uid, idem);
+    return null;
+  }
+  if (row.fingerprint !== fingerprint) {
+    throw new HttpError(
+      'KEY_REUSED',
+      'Idempotency-Key was already used with a different request payload.',
+      409,
+    );
+  }
+  return JSON.parse(row.result) as CommandPointer;
+}
+
+function saveCommand(
+  sql: SqlExec,
+  uid: string,
+  idem: string,
+  fingerprint: string,
+  pointer: CommandPointer,
+  nowMs: number,
+): void {
+  sql.exec(
+    'INSERT INTO commands(uid, idem, fingerprint, result, expires_ms) VALUES(?, ?, ?, ?, ?)',
+    uid,
+    idem,
+    fingerprint,
+    JSON.stringify(pointer),
+    nowMs + COMMAND_TTL_MS,
+  );
+}
+
+function pruneExpiredCommands(sql: SqlExec, nowMs: number, limit = 200): number {
+  const res = sql.exec(
+    `DELETE FROM commands WHERE rowid IN (
+       SELECT rowid FROM commands WHERE expires_ms <= ? LIMIT ?
+     )`,
+    nowMs,
+    limit,
+  );
+  return res.rowsWritten;
+}
+
+function splitSqlStatements(sqlText: string): string[] {
+  const out: string[] = [];
+  let current = '';
+  let inSingle = false;
+  let inComment = false;
+  for (let i = 0; i < sqlText.length; i++) {
+    const ch = sqlText[i];
+    const next = sqlText[i + 1];
+    if (inComment) {
+      if (ch === '\n') inComment = false;
+      continue;
+    }
+    if (!inSingle && ch === '-' && next === '-') {
+      inComment = true;
+      i++;
+      continue;
+    }
+    if (ch === "'") {
+      current += ch;
+      if (inSingle && next === "'") {
+        current += next;
+        i++;
+      } else {
+        inSingle = !inSingle;
+      }
+      continue;
+    }
+    if (!inSingle && ch === ';') {
+      const stmt = current.trim();
+      if (stmt.length > 0) out.push(stmt);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  const tail = current.trim();
+  if (tail.length > 0) out.push(tail);
+  return out;
+}
+
+function runMigrations(storage: { sql: SqlExec; transactionSync<T>(fn: () => T): T }): void {
+  storage.sql.exec('PRAGMA foreign_keys = ON');
+  storage.sql.exec('CREATE TABLE IF NOT EXISTS schema_version(v INTEGER PRIMARY KEY)');
+  const applied = storage.sql
+    .exec<{ v: number }>('SELECT v FROM schema_version WHERE v = 1')
+    .toArray();
+  if (applied.length > 0) {
+    return;
+  }
+  const statements = splitSqlStatements(SCHEMA_001_SQL);
+  storage.transactionSync(() => {
+    for (const stmt of statements) {
+      // Skip duplicate schema_version table creation or handle cleanly via IF NOT EXISTS
+      storage.sql.exec(stmt);
+    }
+  });
+}
 
 export class ViveraEvent extends DurableObject<Env> {
   protected readonly stream: StreamHub;
@@ -78,10 +204,6 @@ export class ViveraEvent extends DurableObject<Env> {
     return new RazorpayGateway(this.env.RAZORPAY_KEY_ID, this.env.RAZORPAY_KEY_SECRET);
   }
 
-  protected getOfflineEnabled(): boolean {
-    return this.env.OFFLINE_GATES === 'true';
-  }
-
   private async rpc<T>(fn: () => T | Promise<T>): Promise<T> {
     try {
       return await fn();
@@ -98,26 +220,32 @@ export class ViveraEvent extends DurableObject<Env> {
   }
 
   private async ensureAlarm(nowMs: number, forceEarlierMs?: number): Promise<void> {
-    this.alarmScheduleChain = this.alarmScheduleChain.then(async () => {
-      let target = computeNextAlarmMs(this.ctx.storage.sql, nowMs);
-      if (forceEarlierMs !== undefined) {
-        target = target === null ? forceEarlierMs : Math.min(target, forceEarlierMs);
-      }
-      if (target === null) {
-        this.lastAlarmTarget = null;
-        return;
-      }
-      const clamped = Math.max(nowMs + 50, target);
-      const current = await this.ctx.storage.getAlarm();
-      if (
-        current === null ||
-        clamped < current ||
-        (this.lastAlarmTarget !== null && current !== this.lastAlarmTarget)
-      ) {
-        await this.ctx.storage.setAlarm(clamped);
-        this.lastAlarmTarget = clamped;
-      }
-    });
+    this.alarmScheduleChain = this.alarmScheduleChain
+      .catch(() => {})
+      .then(async () => {
+        let target = computeNextAlarmMs(this.ctx.storage.sql, nowMs);
+        if (this.stream.needsDeferredBroadcast()) {
+          const deferredTarget = nowMs + 250;
+          target = target === null ? deferredTarget : Math.min(target, deferredTarget);
+        }
+        if (forceEarlierMs !== undefined) {
+          target = target === null ? forceEarlierMs : Math.min(target, forceEarlierMs);
+        }
+        if (target === null) {
+          this.lastAlarmTarget = null;
+          return;
+        }
+        const clamped = Math.max(nowMs + 50, target);
+        const current = await this.ctx.storage.getAlarm();
+        if (
+          current === null ||
+          clamped < current ||
+          (this.lastAlarmTarget !== null && current !== this.lastAlarmTarget)
+        ) {
+          await this.ctx.storage.setAlarm(clamped);
+          this.lastAlarmTarget = clamped;
+        }
+      });
     await this.alarmScheduleChain;
   }
 
@@ -154,6 +282,26 @@ export class ViveraEvent extends DurableObject<Env> {
       role,
       gate,
     };
+  }
+
+  private syncVerifiedEmailInTx(
+    uid: string,
+    currentEmail: string,
+    verifiedEmail: string | null,
+  ): void {
+    if (verifiedEmail && verifiedEmail !== currentEmail) {
+      const conflict = this.ctx.storage.sql
+        .exec<{ uid: string }>(
+          'SELECT uid FROM users WHERE email = ? AND uid != ?',
+          verifiedEmail,
+          uid,
+        )
+        .toArray()[0];
+      if (conflict) {
+        throw new HttpError('CONFLICT', 'Email address is linked to another account.', 409);
+      }
+      this.ctx.storage.sql.exec('UPDATE users SET email = ? WHERE uid = ?', verifiedEmail, uid);
+    }
   }
 
   private requireAdmin(uid: string): ActorContext {
@@ -306,7 +454,15 @@ export class ViveraEvent extends DurableObject<Env> {
 
           this.ctx.storage.transactionSync(() => {
             if (res.done) {
-              completeJobInTx(this.ctx.storage.sql, job.k, leaseId);
+              const current = this.ctx.storage.sql
+                .exec<{ run_ms: number; lease: string | null }>(
+                  'SELECT run_ms, lease FROM jobs WHERE k = ?',
+                  job.k,
+                )
+                .toArray()[0];
+              if (current && current.lease === leaseId && current.run_ms <= tickNow) {
+                completeJobInTx(this.ctx.storage.sql, job.k, leaseId);
+              }
             } else {
               retryJobInTx(
                 this.ctx.storage.sql,
@@ -391,7 +547,7 @@ export class ViveraEvent extends DurableObject<Env> {
         };
       });
       const avail = getAvailabilityDto(this.ctx.storage.sql, nowMs);
-      const eligible = avail.data.domain === null || result.email.endsWith(`@${avail.data.domain}`);
+      const eligible = isEmailEligible(result.email, avail.data.domain);
       return {
         data: {
           uid: result.uid,
@@ -482,19 +638,7 @@ export class ViveraEvent extends DurableObject<Env> {
         }
 
         // Sync verified email if provided by fresh Firebase lookup
-        if (verifiedEmail && verifiedEmail !== user.email) {
-          const conflict = this.ctx.storage.sql
-            .exec<{ uid: string }>(
-              'SELECT uid FROM users WHERE email = ? AND uid != ?',
-              verifiedEmail,
-              uid,
-            )
-            .toArray()[0];
-          if (conflict) {
-            throw new HttpError('CONFLICT', 'Email address is linked to another account.', 409);
-          }
-          this.ctx.storage.sql.exec('UPDATE users SET email = ? WHERE uid = ?', verifiedEmail, uid);
-        }
+        this.syncVerifiedEmailInTx(uid, user.email, verifiedEmail);
 
         const claimRow = holdSeatInTx(this.ctx.storage.sql, {
           claimId: candidateClaimId,
@@ -560,19 +704,7 @@ export class ViveraEvent extends DurableObject<Env> {
           );
         }
 
-        if (verifiedEmail && verifiedEmail !== user.email) {
-          const conflict = this.ctx.storage.sql
-            .exec<{ uid: string }>(
-              'SELECT uid FROM users WHERE email = ? AND uid != ?',
-              verifiedEmail,
-              uid,
-            )
-            .toArray()[0];
-          if (conflict) {
-            throw new HttpError('CONFLICT', 'Email address is linked to another account.', 409);
-          }
-          this.ctx.storage.sql.exec('UPDATE users SET email = ? WHERE uid = ?', verifiedEmail, uid);
-        }
+        this.syncVerifiedEmailInTx(uid, user.email, verifiedEmail);
 
         const joined = joinQueueInTx(this.ctx.storage.sql, {
           claimId: candidateClaimId,
@@ -842,7 +974,6 @@ export class ViveraEvent extends DurableObject<Env> {
     fingerprint: string,
   ) {
     return this.rpc(async () => {
-      const nowMs = this.nowMs();
       const orderRow = this.ctx.storage.sql
         .exec<OrderRow>(
           'SELECT claim, receipt, oid, state, amount, currency, created_ms, updated_ms FROM orders WHERE claim = ?',
@@ -1167,19 +1298,16 @@ export class ViveraEvent extends DurableObject<Env> {
         const due = processDueClaimsInTx(this.ctx.storage.sql, nowMs, 20);
         const prev = lookupCommand(this.ctx.storage.sql, uid, idem, fingerprint, nowMs);
         if (prev) {
-          const avail = getAvailabilityDto(this.ctx.storage.sql, nowMs);
-          const cfg = this.ctx.storage.sql
-            .exec<{ policy_rev: number }>('SELECT policy_rev FROM config WHERE id = 1')
-            .one();
+          const cfg = getConfig(this.ctx.storage.sql);
           return {
             due,
             data: {
-              sales: avail.data.sales,
-              doors: avail.data.doors,
-              domain: avail.data.domain,
+              sales: cfg.sales,
+              doors: cfg.doors === 1,
+              domain: cfg.domain,
               policyRev: cfg.policy_rev,
             },
-            rev: avail.rev,
+            rev: cfg.rev,
             changed: false,
           };
         }
@@ -1361,8 +1489,11 @@ export class ViveraEvent extends DurableObject<Env> {
       const res = this.ctx.storage.transactionSync(() => {
         const prev = lookupCommand(this.ctx.storage.sql, uid, idem, fingerprint, nowMs);
         if (prev) {
+          const row = this.ctx.storage.sql
+            .exec<{ closed_ms: number | null }>('SELECT closed_ms FROM cases WHERE k = ?', prev.id)
+            .toArray()[0];
           const avail = getAvailabilityDto(this.ctx.storage.sql, nowMs);
-          return { data: { key: input.key, closedMs: nowMs }, rev: avail.rev };
+          return { data: { key: prev.id, closedMs: row?.closed_ms ?? nowMs }, rev: avail.rev };
         }
         const out = resolveAdminCaseInTx(this.ctx.storage.sql, uid, input.key, input.note, nowMs);
         saveCommand(
@@ -1415,7 +1546,7 @@ export class ViveraEvent extends DurableObject<Env> {
           };
         }
         const created = createLoanInTx(this.ctx.storage.sql, {
-          offlineEnabled: this.getOfflineEnabled(),
+          offlineEnabled: this.env.OFFLINE_GATES === 'true',
           loanId: candidateId,
           adminUid: uid,
           gate: input.gate,

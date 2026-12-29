@@ -93,20 +93,3 @@ export function openOrReopenCase(
   }
   return { key, created: false };
 }
-
-export function hasOpenCase(sql: SqlExec, key: string): boolean {
-  const row = sql
-    .exec<{ closed_ms: number | null }>('SELECT closed_ms FROM cases WHERE k = ?', key)
-    .toArray()[0];
-  return row !== undefined && row.closed_ms === null;
-}
-
-export function hasOpenCaseForTarget(sql: SqlExec, target: string): boolean {
-  const row = sql
-    .exec<{ c: number }>(
-      'SELECT COUNT(*) AS c FROM cases WHERE target = ? AND closed_ms IS NULL',
-      target,
-    )
-    .toArray()[0];
-  return (row?.c ?? 0) > 0;
-}

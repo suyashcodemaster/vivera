@@ -7,8 +7,7 @@ export type ClaimState =
 export type OrderState = 'CREATING' | 'UNKNOWN' | 'READY' | 'REVIEW';
 export type PaymentStatus = 'created' | 'authorized' | 'captured' | 'failed' | 'refunded';
 export type RefundState = 'PENDING' | 'SENT' | 'PROCESSED' | 'REVIEW';
-export type RecoveryAction =
-  'PAY' | 'WAIT' | 'VIEW_PASS' | 'REFUND_PENDING' | 'REFUNDED' | 'CONTACT_DESK';
+type RecoveryAction = 'PAY' | 'WAIT' | 'VIEW_PASS' | 'REFUND_PENDING' | 'REFUNDED' | 'CONTACT_DESK';
 
 export type ScanResult =
   | 'ADMIT'
@@ -72,12 +71,6 @@ export interface ApiErr {
   nowMs: number;
   requestId: string;
   rev?: number;
-}
-
-export interface HealthDto {
-  ok: true;
-  build: string;
-  testMode: true;
 }
 
 export interface SessionDto {

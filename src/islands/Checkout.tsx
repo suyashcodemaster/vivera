@@ -3,25 +3,28 @@ import {
   ApiClientError,
   apiFetch,
   clearStableKey,
+  errorMessage,
   getStableKey,
   newIdempotencyKey,
+  redirectIfUnauthorized,
 } from '../client/api.ts';
 import {
   loadRazorpayScript,
   openRazorpayCheckout,
   subscribeCheckoutState,
 } from '../client/checkout.ts';
+import { isLocalFixtureMode } from '../client/identity.ts';
+import { LiveClient } from '../client/live.ts';
+import type { MeDto, OrderDto, OrderPendingDto, VerifyResultDto } from '../shared/contract.ts';
 import {
   checkCountdownAnnouncement,
   createClockAnchor,
   createThresholdTracker,
+  formatCountdown,
+  formatInr,
   remainingFromAnchor,
   type ServerClockAnchor,
-} from '../client/countdown.ts';
-import { isLocalFixtureMode } from '../client/identity.ts';
-import { LiveClient } from '../client/live.ts';
-import type { MeDto, OrderDto, OrderPendingDto, VerifyResultDto } from '../shared/contract.ts';
-import { formatCountdown, formatInr } from '../shared/clock.ts';
+} from '../shared/clock.ts';
 import { labelToSeat, seatToGate } from '../shared/seat.ts';
 import { Recovery } from './Recovery.tsx';
 
@@ -50,11 +53,8 @@ export function Checkout() {
       }
       return r.data;
     } catch (e) {
-      if (e instanceof ApiClientError && e.code === 'UNAUTHORIZED') {
-        window.location.assign('/login?next=/checkout');
-        return null;
-      }
-      setError(e instanceof ApiClientError ? e.message : 'Could not load checkout status.');
+      if (redirectIfUnauthorized(e, '/checkout')) return null;
+      setError(errorMessage(e, 'Could not load checkout status.'));
       return null;
     } finally {
       setLoading(false);
@@ -82,7 +82,7 @@ export function Checkout() {
         await loadMe();
         return;
       }
-      setError(e instanceof ApiClientError ? e.message : 'Unable to prepare payment order.');
+      setError(errorMessage(e, 'Unable to prepare payment order.'));
     }
   }
 
@@ -162,7 +162,7 @@ export function Checkout() {
       }
       await loadMe();
     } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : 'Could not verify payment right now.');
+      setError(errorMessage(e, 'Could not verify payment right now.'));
       await loadMe();
     } finally {
       setBusy(false);

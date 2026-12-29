@@ -23,7 +23,19 @@ export class ApiClientError extends Error {
   }
 }
 
-export interface ApiResult<T> {
+export function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof ApiClientError ? err.message : fallback;
+}
+
+export function redirectIfUnauthorized(err: unknown, nextPath: string): boolean {
+  if (err instanceof ApiClientError && err.code === 'UNAUTHORIZED') {
+    window.location.assign(`/login?next=${encodeURIComponent(nextPath)}`);
+    return true;
+  }
+  return false;
+}
+
+interface ApiResult<T> {
   data: T;
   nowMs: number;
   rev: number;

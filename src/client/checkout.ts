@@ -65,7 +65,7 @@ export function loadRazorpayScript(): Promise<void> {
   return scriptLoadPromise;
 }
 
-export function broadcastCheckoutState(open: boolean, claimId: string): void {
+function broadcastCheckoutState(open: boolean, claimId: string): void {
   try {
     const bc = new BroadcastChannel('vivera-checkout');
     bc.postMessage({ type: open ? 'open' : 'close', claimId, atMs: Date.now() });
@@ -152,8 +152,4 @@ export async function openRazorpayCheckout(
 
   instance.open();
   return true;
-}
-
-export function resetCheckoutOpenGuard(): void {
-  checkoutOpen = false;
 }

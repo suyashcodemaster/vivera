@@ -1,5 +1,11 @@
 import { useState } from 'preact/hooks';
-import { ApiClientError, apiFetch, clearStableKey, getStableKey } from '../client/api.ts';
+import {
+  ApiClientError,
+  apiFetch,
+  clearStableKey,
+  errorMessage,
+  getStableKey,
+} from '../client/api.ts';
 import type { ClaimDto } from '../shared/contract.ts';
 
 interface QueuePanelProps {
@@ -46,7 +52,7 @@ export function QueuePanel({
           setMsg('A seat was just assigned to you! Reloading your hold.');
           onRefresh();
         } else {
-          setErr(e instanceof ApiClientError ? e.message : 'Unable to leave queue right now.');
+          setErr(errorMessage(e, 'Unable to leave queue right now.'));
         }
       } finally {
         setBusy(false);
@@ -94,7 +100,7 @@ export function QueuePanel({
       onRefresh();
     } catch (e) {
       clearStableKey('join-queue');
-      setErr(e instanceof ApiClientError ? e.message : 'Could not join waitlist.');
+      setErr(errorMessage(e, 'Could not join waitlist.'));
     } finally {
       setBusy(false);
     }

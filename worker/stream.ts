@@ -38,6 +38,24 @@ export class StreamHub {
     }
   }
 
+  private closeWithAuthExpired(ws: WebSocket, nowMs: number, code: number, reason: string): void {
+    try {
+      ws.send(JSON.stringify({ type: 'authExpired', nowMs } satisfies ServerPushEvent));
+      ws.close(code, reason);
+    } catch {
+      // Ignore closed socket errors
+    }
+  }
+
+  private pruneSocketIfExpired(ws: WebSocket, nowMs: number): boolean {
+    const att = ws.deserializeAttachment() as SocketAttachment | null;
+    if (att?.uid && att.expiresMs !== null && nowMs >= att.expiresMs) {
+      this.closeWithAuthExpired(ws, nowMs, 4001, 'Session expired');
+      return true;
+    }
+    return false;
+  }
+
   broadcastSnapshot(snapshot: AvailabilityDto, rev: number, nowMs: number): boolean {
     // Coalesce burst broadcasts to at most 4 per second (250ms spacing)
     if (nowMs - this.lastBroadcastMs < 250) {
@@ -54,14 +72,7 @@ export class StreamHub {
     } satisfies ServerPushEvent);
 
     for (const ws of this.ctx.getWebSockets()) {
-      const att = ws.deserializeAttachment() as SocketAttachment | null;
-      if (att?.uid && att.expiresMs !== null && nowMs >= att.expiresMs) {
-        try {
-          ws.send(JSON.stringify({ type: 'authExpired', nowMs } satisfies ServerPushEvent));
-          ws.close(4001, 'Session expired');
-        } catch {
-          // Ignore closed socket errors
-        }
+      if (this.pruneSocketIfExpired(ws, nowMs)) {
         continue;
       }
       try {
@@ -94,26 +105,13 @@ export class StreamHub {
 
   disconnectUser(uid: string, nowMs: number, reason = 'Role updated'): void {
     for (const ws of this.ctx.getWebSockets(`u:${uid}`)) {
-      try {
-        ws.send(JSON.stringify({ type: 'authExpired', nowMs } satisfies ServerPushEvent));
-        ws.close(4003, reason);
-      } catch {
-        // Ignore
-      }
+      this.closeWithAuthExpired(ws, nowMs, 4003, reason);
     }
   }
 
   pruneExpired(nowMs: number): void {
     for (const ws of this.ctx.getWebSockets()) {
-      const att = ws.deserializeAttachment() as SocketAttachment | null;
-      if (att?.uid && att.expiresMs !== null && nowMs >= att.expiresMs) {
-        try {
-          ws.send(JSON.stringify({ type: 'authExpired', nowMs } satisfies ServerPushEvent));
-          ws.close(4001, 'Session expired');
-        } catch {
-          // Ignore
-        }
-      }
+      this.pruneSocketIfExpired(ws, nowMs);
     }
   }
 }

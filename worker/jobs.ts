@@ -6,9 +6,6 @@ import {
 } from '../src/shared/clock.ts';
 import { openOrReopenCase } from './audit.ts';
 import type { JobRow, SqlExec } from './db.ts';
-import { enqueueJobInTx } from './inventory.ts';
-
-export { enqueueJobInTx };
 
 export function claimDueJobsInTx(
   sql: SqlExec,
@@ -45,13 +42,6 @@ export function claimDueJobsInTx(
     });
   }
   return claimed;
-}
-
-export function verifyJobLease(sql: SqlExec, k: string, leaseId: string): boolean {
-  const row = sql
-    .exec<{ lease: string | null }>('SELECT lease FROM jobs WHERE k = ?', k)
-    .toArray()[0];
-  return row !== undefined && row.lease === leaseId;
 }
 
 export function completeJobInTx(sql: SqlExec, k: string, leaseId: string): void {
@@ -91,7 +81,7 @@ export function computeNextAlarmMs(sql: SqlExec, nowMs: number): number | null {
   const times: number[] = [];
 
   const nextJob = sql
-    .exec<{ run_ms: number; lease_until_ms: number | null }>(
+    .exec<{ run_ms: number | null }>(
       `SELECT MIN(CASE WHEN lease_until_ms IS NOT NULL AND lease_until_ms > run_ms THEN lease_until_ms ELSE run_ms END) AS run_ms
        FROM jobs`,
     )

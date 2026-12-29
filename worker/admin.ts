@@ -454,15 +454,11 @@ function loadClaimDetail(
   const row = sql
     .exec<{
       id: string;
-      uid: string;
       email: string;
       created_ms: number;
-      changed_ms: number;
-      state: string;
       seat: number | null;
-      reason: string | null;
     }>(
-      `SELECT c.id, c.uid, u.email, c.created_ms, c.changed_ms, c.state, c.seat, c.reason
+      `SELECT c.id, u.email, c.created_ms, c.seat
        FROM claims c JOIN users u ON u.uid = c.uid WHERE c.id = ?`,
       claimId,
     )
@@ -481,11 +477,9 @@ function loadClaimDetail(
   const order = sql
     .exec<{
       oid: string | null;
-      receipt: string;
       state: string;
-      created_ms: number;
       updated_ms: number;
-    }>('SELECT oid, receipt, state, created_ms, updated_ms FROM orders WHERE claim = ?', claimId)
+    }>('SELECT oid, state, updated_ms FROM orders WHERE claim = ?', claimId)
     .toArray()[0];
   if (order) {
     timeline.push({

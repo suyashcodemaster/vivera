@@ -2,9 +2,9 @@ import type { Gate } from './contract.ts';
 
 export const TOTAL_SEATS = 100;
 export const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const;
-export const SEATS_PER_ROW = 10;
+const SEATS_PER_ROW = 10;
 
-export interface SeatInfo {
+interface SeatInfo {
   readonly n: number;
   readonly rowIndex: number;
   readonly row: (typeof ROWS)[number];
@@ -50,7 +50,7 @@ export function seatToGate(n: number): Gate {
   return n <= 50 ? 1 : 2;
 }
 
-export function seatDistanceSq(n: number): number {
+function seatDistanceSq(n: number): number {
   const rowIndex = Math.floor((n - 1) / SEATS_PER_ROW);
   const col = ((n - 1) % SEATS_PER_ROW) + 1;
   const dr = rowIndex - 4.5;

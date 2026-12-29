@@ -1,4 +1,4 @@
-export interface ScheduleSlot {
+interface ScheduleSlot {
   readonly time: string;
   readonly iso: string;
   readonly label: string;

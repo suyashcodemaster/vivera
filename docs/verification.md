@@ -47,16 +47,21 @@ All results below were recorded directly from command runs on Windows (Node `v24
 3. **Astro named `<slot name="scripts">` left `<script>` tags unbundled** verbatim in HTML. Moved island mount `<script>` blocks out of the named slot so Vite bundles external hashed ES modules compliant with `script-src 'self'`.
 4. **Vitest 5 vs `@cloudflare/vitest-pool-workers@0.23.0` compatibility**: pinned `vitest@4.1.0` and configured `cloudflareTest(...)` in `vitest.worker.config.ts`.
 
+## Phase 5 Minimization & Bug-Fix Pass (Verified)
+
+- **Files removed (`5`):** `worker/commands.ts`, `worker/migrate.ts` (inlined into `worker/event.ts`), `src/components/Masthead.astro` (inlined into `src/layouts/Shell.astro`), `src/components/Notice.astro` (unused), `src/client/countdown.ts` (merged into `src/shared/clock.ts`).
+- **Bugs fixed during cleanup:** `worker/payments.ts` `applyRemainingDuplicates` FK/validation ordering bug, `RECHECK` milestone lease/completion race in `worker/reconcile.ts` + `worker/event.ts`, deferred throttled WebSocket broadcast alarm + `alarmScheduleChain` rejection recovery in `worker/event.ts`, and `rpcAdminResolveCase` replay returning stored `closed_ms`.
+- **Re-verified results:** `npm run check` (`35 files`, `0` errors, `0` warnings, `0` hints, Prettier clean), `test:unit` (`5/5`, `16/16`), `test:worker` (`6/6`, `11/11`), `test:e2e` (`12/12` incl. 6 axe audits), `test:load -- --users 500 --concurrency 100` (F04 `won=1, conflicts=99`, 500 contend `100/400`, `100` tickets / `₹19,900` gross, all SQL invariants clean), `build` + `budget` (`/` `7,401 B` gz total / `358 B` gz JS; `/seats` `14,870 B` gz JS), `wrangler deploy --dry-run` (`1040.03 KiB / gzip: 178.30 KiB`).
+
 ## Live Preview Deployment & Smoke Check (Verified)
 
-- **URL:** `https://vivera.vivera.workers.dev` (Cloudflare Workers Free, version `ff9f6589-310d-4c41-b1b1-63aba353fa51`, startup `28 ms`)
-- **Bindings:** `EVENT` (`ViveraEvent` SQLite Durable Object created), `WRITE_LIMIT` (12/60s), `READ_LIMIT` (90/60s), `GATE_LIMIT` (120/60s)
+- **URL:** `https://vivera.vivera.workers.dev` (Cloudflare Workers Free, Firebase Auth enabled for `vivera-vit-2027`)
+- **Bindings:** `EVENT` (`ViveraEvent` SQLite Durable Object), `WRITE_LIMIT` (12/60s), `READ_LIMIT` (90/60s), `GATE_LIMIT` (120/60s), secrets (`APP_ORIGIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `PASS_KEY`, `RAZORPAY_WEBHOOK_SECRET`, `OFFLINE_GATES`)
 - **`npm run smoke`:** **PASS (`11/11` GET-only checks)** over HTTPS — `/api/health` sanitized + `nosniff`, `/api/availability` 100-char map, `/api/does-not-exist` JSON 404, `/__local/invariants` blocked, `/api/me` 401 `no-store`, `/api/admin/overview` 401, and `/`, `/night`, `/entry`, `/help`, `/seats` return HTML 200 with `Referrer-Policy: no-referrer`.
 
-## Unverified External Paths (Awaiting Firebase ToS & Razorpay Test Mode)
+## Unverified External Paths (Awaiting `ADMIN_UID` & Razorpay Test Mode)
 
-- Firebase Terms of Service / "Add Firebase" on GCP project `vivera-vit-2027` (`addFirebase` returned HTTP 403 `PERMISSION_DENIED` until Firebase is enabled in the console once for this account)
-- Real Firebase Authentication (Google popup + email/password verification mail + `accounts:lookup`) and `ADMIN_UID`
+- Real Firebase Authentication sign-in check on `https://vivera.vivera.workers.dev/login` (add `vivera.vivera.workers.dev` to Firebase Authorized Domains if not added yet) and setting `ADMIN_UID`
 - Real Razorpay **Test Mode** Checkout transaction (`success@razorpay` / `failure@razorpay` + live signed webhook delivery at `https://vivera.vivera.workers.dev/api/hooks/payments`)
 - Physical phone HTTPS camera scan, airplane-mode PNG pass scan, and two-device offline custody rehearsal (`OFFLINE_GATES=true`)
 - Three throttled Lighthouse mobile runs on the deployed HTTPS origin

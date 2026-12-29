@@ -5,13 +5,12 @@ export const HEX_64_RE = /^[0-9a-f]{64}$/i;
 export const BASE32_CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 export const REF_RE = /^[0-9A-HJKMNP-TV-Z]{10}$/;
 export const QR_MAX_LEN = 160;
-export const QR_RE =
+const QR_RE =
   /^VV1\.(1|2)\.([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
-export const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
 export const PROVIDER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-export const DNS_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const DNS_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
-export const ALLOWED_NEXT_PATHS = [
+const ALLOWED_NEXT_PATHS = [
   '/',
   '/night',
   '/entry',
@@ -23,7 +22,7 @@ export const ALLOWED_NEXT_PATHS = [
   '/scan',
 ] as const;
 
-export type AllowedNextPath = (typeof ALLOWED_NEXT_PATHS)[number];
+type AllowedNextPath = (typeof ALLOWED_NEXT_PATHS)[number];
 
 export function sanitizeNextPath(
   raw: string | null | undefined,
@@ -122,10 +121,6 @@ export function parseCanonicalQr(qr: string): { gate: Gate; ticketId: string; ta
     ticketId: m[2].toLowerCase(),
     tag: m[3],
   };
-}
-
-export function isUuidV4(value: string): boolean {
-  return UUID_V4_RE.test(value);
 }
 
 /** Neutralize spreadsheet formula prefixes (including leading control chars) and escape CSV cell. */

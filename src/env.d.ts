@@ -7,7 +7,6 @@ interface ImportMetaEnv {
   readonly PUBLIC_FIREBASE_APP_ID?: string;
   readonly PUBLIC_VIVERA_LOCAL?: string;
   readonly PUBLIC_VIVERA_BUILD?: string;
-  readonly PUBLIC_VIVERA_PREVIEW?: string;
 }
 
 interface ImportMeta {

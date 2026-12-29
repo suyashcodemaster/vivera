@@ -1,5 +1,5 @@
 ---
-import Masthead from '../components/Masthead.astro';
+import SetListMenu from '../components/SetListMenu.astro';
 import { EVENT } from '../event.ts';
 import '../styles/tokens.css';
 import '../styles/base.css';
@@ -20,11 +20,18 @@ const {
   description = 'Vivera — 100 numbered seats, one night at VIT Vellore (demo). ₹199 per seat in Razorpay Test Mode.',
   theme = 'paper',
   taskTitle,
-  exitHref,
-  exitLabel,
+  exitHref = '/',
+  exitLabel = 'Exit',
   stickyStrip = false,
   hideDemoRibbon = false,
 } = Astro.props;
+
+const nav = [
+  { href: '/night', label: 'The night' },
+  { href: '/entry', label: 'Getting in' },
+  { href: '/help', label: 'Help' },
+  { href: '/ticket', label: 'My pass' },
+];
 
 const currentPath = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
 const bodyClass = [
@@ -51,12 +58,48 @@ const bodyClass = [
       Skip to content
     </a>
 
-    <Masthead
-      currentPath={currentPath}
-      taskTitle={taskTitle}
-      exitHref={exitHref}
-      exitLabel={exitLabel}
-    />
+    <header class="masthead">
+      <div class="container masthead-inner">
+        {taskTitle ? (
+          <>
+            <span class="task-header-label">{taskTitle}</span>
+            <a class="btn btn-secondary btn-sm" href={exitHref}>
+              {exitLabel}
+            </a>
+          </>
+        ) : (
+          <>
+            <a class="wordmark" href="/" aria-label="Vivera home">
+              <span class="wordmark-dot" aria-hidden="true"></span>
+              VIVERA
+            </a>
+            <nav class="desktop-nav" aria-label="Primary">
+              {nav.map((item) => (
+                <a href={item.href} aria-current={currentPath === item.href ? 'page' : undefined}>
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+            <div class="mobile-actions">
+              <a class="btn btn-secondary btn-sm" href="/ticket">
+                My pass
+              </a>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                id="menu-open-btn"
+                aria-haspopup="dialog"
+                aria-controls="set-list-menu"
+              >
+                Menu
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </header>
+
+    {!taskTitle && <SetListMenu currentPath={currentPath} />}
 
     {!hideDemoRibbon && (
       <div class="demo-ribbon">

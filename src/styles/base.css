@@ -555,15 +555,19 @@ dialog.set-list-menu::backdrop {
   text-transform: uppercase;
 }
 
+.task-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 6vw, 3.5rem);
+  margin: 4px 0 0;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+
 .page-lead {
   font-size: 1.0625rem;
   color: var(--muted-light);
   max-width: 60ch;
   margin: var(--space-3) 0 0;
-}
-
-.accent-paper {
-  color: var(--orange-on-paper);
 }
 
 .meta-label {
@@ -601,10 +605,6 @@ dialog.set-list-menu::backdrop {
 .stack-5 {
   display: grid;
   gap: var(--space-5);
-}
-.stack-6 {
-  display: grid;
-  gap: var(--space-6);
 }
 
 .row-wrap {

@@ -7,12 +7,6 @@ export const LOAN_SHIFT_MS = 4 * 60 * 60_000;
 export const RECOVER_THROTTLE_MS = 10_000;
 export const MAX_CLOCK_SKEW_MS = 60_000;
 export const RECHECK_OFFSETS_MS = [0, 5_000, 20_000, 60_000, 88_000] as const;
-export const LONG_RECHECK_OFFSETS_MS = [
-  15 * 60_000,
-  6 * 60 * 60_000,
-  24 * 60 * 60_000,
-  72 * 60 * 60_000,
-] as const;
 export const JOB_RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 60_000] as const;
 export const JOB_LATE_RETRY_MS = 5 * 60_000;
 export const LEASE_MS = 30_000;
@@ -22,16 +16,6 @@ export function formatCountdown(remainingMs: number): string {
   const mins = Math.floor(clamped / 60);
   const secs = clamped % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
-export function formatIstTime(value: number | string): string {
-  const d = typeof value === 'number' ? new Date(value) : new Date(value);
-  return new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(d);
 }
 
 export function formatIstDateTime(value: number | string): string {
@@ -71,7 +55,7 @@ export function formatInr(paise: number): string {
   return `₹${formatted}`;
 }
 
-export interface EventSecondVerdict {
+interface EventSecondVerdict {
   readonly status: 'TIMELY' | 'LATE' | 'ANOMALY';
   readonly reason: string;
 }
@@ -110,6 +94,53 @@ export function isWithinVerifyWindow(nowMs: number, untilMs: number): boolean {
   return nowMs < untilMs + VERIFY_WINDOW_MS;
 }
 
-export function verifyCutoffMs(untilMs: number): number {
-  return untilMs + VERIFY_WINDOW_MS;
+export interface ServerClockAnchor {
+  serverNowMs: number;
+  perfMs: number;
+}
+
+export function createClockAnchor(serverNowMs: number, rttMs = 0): ServerClockAnchor {
+  return {
+    serverNowMs: serverNowMs + Math.round(rttMs / 2),
+    perfMs: performance.now(),
+  };
+}
+
+export function remainingFromAnchor(anchor: ServerClockAnchor, untilMs: number): number {
+  const est = anchor.serverNowMs + Math.max(0, performance.now() - anchor.perfMs);
+  return Math.max(0, untilMs - est);
+}
+
+interface ThresholdTracker {
+  announced60: boolean;
+  announced15: boolean;
+  announced0: boolean;
+}
+
+export function createThresholdTracker(): ThresholdTracker {
+  return { announced60: false, announced15: false, announced0: false };
+}
+
+/** Announce only at 1 minute, 15 seconds, and expiry. */
+export function checkCountdownAnnouncement(
+  tracker: ThresholdTracker,
+  remainingMs: number,
+): string | null {
+  const secs = Math.ceil(remainingMs / 1000);
+  if (secs <= 0 && !tracker.announced0) {
+    tracker.announced0 = true;
+    tracker.announced15 = true;
+    tracker.announced60 = true;
+    return 'Hold expired. Checking payment status.';
+  }
+  if (secs <= 15 && secs > 0 && !tracker.announced15) {
+    tracker.announced15 = true;
+    tracker.announced60 = true;
+    return '15 seconds remaining on your hold.';
+  }
+  if (secs <= 60 && secs > 15 && !tracker.announced60) {
+    tracker.announced60 = true;
+    return 'One minute remaining on your hold.';
+  }
+  return null;
 }

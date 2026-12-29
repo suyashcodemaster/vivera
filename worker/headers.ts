@@ -21,21 +21,13 @@ export class HttpError extends Error {
   }
 }
 
-export function baseSecurityHeaders(options?: { camera?: boolean }): Record<string, string> {
+export function apiSecurityHeaders(): Record<string, string> {
   return {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
     'X-Frame-Options': 'DENY',
-    'Permissions-Policy': options?.camera
-      ? 'camera=(self), microphone=(), geolocation=()'
-      : 'camera=(), microphone=(), geolocation=()',
-  };
-}
-
-export function apiSecurityHeaders(): Record<string, string> {
-  return {
-    ...baseSecurityHeaders(),
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     'Content-Security-Policy':
       "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   };

@@ -10,7 +10,7 @@ import {
 import { labelToSeat } from '../src/shared/seat.ts';
 import type { AdminSearchView, Gate, OfflineEventDto, SalesState } from '../src/shared/contract.ts';
 import type { Env, IdentityAdapter, VerifiedIdentity } from './db.ts';
-import type { ViveraEvent } from './event.ts';
+import { ViveraEvent } from './event.ts';
 import { apiSecurityHeaders, HttpError, jsonErr, jsonOk, mapHttpError } from './headers.ts';
 import {
   buildSessionCookie,
@@ -32,7 +32,7 @@ import {
 } from './limits.ts';
 import { authenticateAndParseWebhook } from './webhook.ts';
 
-export { ViveraEvent } from './event.ts';
+export { ViveraEvent };
 
 const EVENT_OBJECT_NAME = 'vivera-v1';
 

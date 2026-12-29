@@ -238,7 +238,7 @@ export function applyProviderEvidenceInTx(
   }
 
   const untilMs = claim.until_ms ?? claim.created_ms;
-  const existingTicket = sql
+  let existingTicket = sql
     .exec<{ id: string; pid: string; revoked_ms: number | null }>(
       'SELECT id, pid, revoked_ms FROM tickets WHERE claim = ?',
       claim.id,
@@ -379,7 +379,7 @@ export function applyProviderEvidenceInTx(
             params.nowMs,
             claim.id,
           );
-          bumpRev(sql);
+          outcome.changed = true;
           writeAudit(sql, params.nowMs, 'system', 'TICKET_VOIDED_REFUND', existingTicket.id, {
             claimId: claim.id,
             pidSuffix: idSuffix(p.id),
@@ -396,7 +396,6 @@ export function applyProviderEvidenceInTx(
               ? 'Winning payment fully refunded while gate list is checked out offline. Supervise gate.'
               : 'Winning payment fully refunded after ticket was admitted. Resale blocked.',
           );
-          bumpRev(sql);
         }
         // Mark any refund row as PROCESSED
         sql.exec(
@@ -457,20 +456,13 @@ export function applyProviderEvidenceInTx(
       if (canFulfill && !proofEval.anomaly) {
         const ticketId = params.candidateTicketIds[p.id] ?? crypto.randomUUID();
         issueTicketInTx(sql, { claimId: claim.id, pid: p.id, ticketId, nowMs: params.nowMs });
+        existingTicket = { id: ticketId.toLowerCase(), pid: p.id, revoked_ms: null };
         outcome.confirmedClaim = true;
         outcome.ticketIssued = true;
         outcome.changed = true;
         outcome.notifyUids.push(claim.uid);
-        // Mark newly issued ticket so subsequent payments in this loop treat themselves as duplicate captures
-        return applyRemainingDuplicates(
-          sql,
-          claim.id,
-          p.id,
-          sortedPayments,
-          params.candidateRefundIdems,
-          params.nowMs,
-          outcome,
-        );
+        // Continue loop so subsequent payments are validated, recorded, and handled as duplicate captures
+        continue;
       }
 
       if (
@@ -538,43 +530,6 @@ export function applyProviderEvidenceInTx(
   if (outcome.changed) {
     bumpRev(sql);
   }
-  return outcome;
-}
-
-function applyRemainingDuplicates(
-  sql: SqlExec,
-  claimId: string,
-  winningPid: string,
-  payments: ProviderPayment[],
-  candidateRefundIdems: Record<string, string>,
-  nowMs: number,
-  outcome: ReductionOutcome,
-): ReductionOutcome {
-  for (const p of payments) {
-    if (p.id === winningPid) continue;
-    if (p.captured && p.status === 'captured' && p.amount_refunded === 0) {
-      ensurePendingRefundInTx(
-        sql,
-        p.id,
-        candidateRefundIdems[p.id] ?? crypto.randomUUID(),
-        'DUPLICATE_CAPTURE',
-        nowMs,
-      );
-      openOrReopenCase(
-        sql,
-        `DUP_CAPTURE:${p.id}`,
-        'DUPLICATE_CAPTURE',
-        claimId,
-        nowMs,
-        `Additional capture ${idSuffix(p.id)} detected alongside winning capture.`,
-      );
-      outcome.refundsQueued.push(p.id);
-    }
-  }
-  sql.exec(
-    "UPDATE inbox SET state = 'DONE' WHERE oid = (SELECT oid FROM orders WHERE claim = ?) AND state = 'NEW'",
-    claimId,
-  );
   return outcome;
 }
 

@@ -5,7 +5,7 @@ import {
   createClockAnchor,
   createThresholdTracker,
   remainingFromAnchor,
-} from '../../src/client/countdown.ts';
+} from '../../src/shared/clock.ts';
 
 describe('countdown announcements and ledger CSV safety', () => {
   it('announces only at 60s, 15s, and 0s thresholds', () => {

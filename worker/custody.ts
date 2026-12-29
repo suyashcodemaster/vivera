@@ -11,8 +11,8 @@ import { seatToGate, seatToLabel } from '../src/shared/seat.ts';
 import { openOrReopenCase, writeAudit } from './audit.ts';
 import { bumpRev, getConfig, type LoanRow, type SqlExec } from './db.ts';
 import { HttpError } from './headers.ts';
-import { base64UrlToBytes, canonicalJson, sha256Hex } from './limits.ts';
-import { buildQrString, computePassTag, computeQrDigest } from './tickets.ts';
+import { base64UrlToBytes, canonicalJson, sha256Base64Url, sha256Hex } from './limits.ts';
+import { buildQrString, computePassTag } from './tickets.ts';
 
 interface FrozenSnapshotItem {
   ticketId: string;
@@ -251,7 +251,7 @@ export async function getManifestForLoan(
     const gate = seatToGate(item.seat);
     const tag = await computePassTag(passKey, gate, item.ticketId);
     const qr = buildQrString(gate, item.ticketId, tag);
-    const digest = await computeQrDigest(qr);
+    const digest = await sha256Base64Url(qr);
     items.push({
       ticketId: item.ticketId,
       seat: seatToLabel(item.seat),

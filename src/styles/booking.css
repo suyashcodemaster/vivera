@@ -13,12 +13,6 @@
   border: 2px solid var(--ink);
 }
 
-.card-ink {
-  background: var(--ink);
-  color: var(--paper);
-  border: 1px solid var(--rule-dark);
-}
-
 /* Login */
 .login-shell {
   max-width: 480px;

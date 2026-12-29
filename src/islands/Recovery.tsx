@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { ApiClientError, apiFetch, newIdempotencyKey } from '../client/api.ts';
+import { apiFetch, errorMessage, newIdempotencyKey } from '../client/api.ts';
 import type { RecoveryDto } from '../shared/contract.ts';
 import { formatInr, formatIstShort } from '../shared/clock.ts';
 
@@ -28,7 +28,7 @@ export function Recovery({ recovery, onRefreshed }: RecoveryProps) {
       );
       onRefreshed();
     } catch (e) {
-      setStatusNote(e instanceof ApiClientError ? e.message : 'Unable to check right now.');
+      setStatusNote(errorMessage(e, 'Unable to check right now.'));
     } finally {
       setBusy(false);
     }

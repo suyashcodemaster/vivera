@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ApiClientError, apiFetch, clearStableKey, getStableKey } from '../client/api.ts';
+import {
+  ApiClientError,
+  apiFetch,
+  clearStableKey,
+  errorMessage,
+  getStableKey,
+  redirectIfUnauthorized,
+} from '../client/api.ts';
 import { LiveClient } from '../client/live.ts';
 import { readSelectedSeat, writeSelectedSeat } from '../client/selection.ts';
 import type { AvailabilityDto, ClaimDto, MeDto } from '../shared/contract.ts';
@@ -49,7 +56,7 @@ export function SeatPicker() {
       setNetError(null);
       return r.data;
     } catch (e) {
-      setNetError(e instanceof ApiClientError ? e.message : 'Unable to load live seats right now.');
+      setNetError(errorMessage(e, 'Unable to load live seats right now.'));
       return null;
     }
   }
@@ -139,34 +146,32 @@ export function SeatPicker() {
       window.location.assign('/checkout');
     } catch (e) {
       clearStableKey(`hold:${selected}`);
-      if (e instanceof ApiClientError) {
-        if (e.code === 'SEAT_TAKEN') {
-          const prevN = labelToSeat(selected) ?? 54;
-          const fresh = await refreshAvailability();
-          const freshMap = fresh?.map ?? avail?.map ?? '';
-          const alt =
-            freshMap.length === TOTAL_SEATS ? suggestNextClosestSeat(freshMap, prevN) : null;
-          if (alt) {
-            const altLabel = seatToLabel(alt);
-            setSelected(altLabel);
-            writeSelectedSeat(altLabel);
-            setError(
-              `${selected} was just taken. Suggested closest free seat: ${altLabel} (not held yet).`,
-            );
-          } else {
-            setError(e.message);
-          }
-        } else if (e.code === 'ACTIVE_CLAIM') {
-          await refreshMe();
-          setError(e.message);
-        } else if (e.code === 'UNAUTHORIZED') {
-          writeSelectedSeat(selected);
-          window.location.assign('/login?next=/seats');
+      if (e instanceof ApiClientError && e.code === 'UNAUTHORIZED') {
+        writeSelectedSeat(selected);
+        redirectIfUnauthorized(e, '/seats');
+        return;
+      }
+      if (e instanceof ApiClientError && e.code === 'SEAT_TAKEN') {
+        const prevN = labelToSeat(selected) ?? 54;
+        const fresh = await refreshAvailability();
+        const freshMap = fresh?.map ?? avail?.map ?? '';
+        const alt =
+          freshMap.length === TOTAL_SEATS ? suggestNextClosestSeat(freshMap, prevN) : null;
+        if (alt) {
+          const altLabel = seatToLabel(alt);
+          setSelected(altLabel);
+          writeSelectedSeat(altLabel);
+          setError(
+            `${selected} was just taken. Suggested closest free seat: ${altLabel} (not held yet).`,
+          );
         } else {
           setError(e.message);
         }
+      } else if (e instanceof ApiClientError && e.code === 'ACTIVE_CLAIM') {
+        await refreshMe();
+        setError(e.message);
       } else {
-        setError('Network error while holding seat. No charge was made.');
+        setError(errorMessage(e, 'Network error while holding seat. No charge was made.'));
       }
     } finally {
       setHolding(false);
@@ -333,51 +338,27 @@ export function SeatPicker() {
                   <span class="seat-row-tag" aria-hidden="true">
                     {rowLetter}
                   </span>
-                  {rowSeats.slice(0, 5).map((seat) => {
-                    const ch = map[seat.n - 1] ?? '.';
-                    const isSel = selected === seat.label;
-                    const disabled = ch !== '.';
-                    return (
-                      <button
-                        key={seat.label}
-                        type="button"
-                        class="seat-btn"
-                        data-state={ch === '.' ? 'free' : ch === 'h' ? 'held' : 'booked'}
-                        aria-pressed={isSel}
-                        aria-label={seatAriaLabel(seat.n, ch)}
-                        disabled={disabled}
-                        onClick={() => chooseSeat(seat.label)}
-                      >
-                        <span>{seat.label}</span>
-                        <span class="seat-btn-glyph" aria-hidden="true">
-                          {isSel ? '✓' : ch === 'h' ? '/' : ch === 'x' ? '×' : ''}
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {rowSeats.slice(0, 5).map((seat) => (
+                    <SeatButton
+                      key={seat.label}
+                      n={seat.n}
+                      label={seat.label}
+                      state={map[seat.n - 1] ?? '.'}
+                      selected={selected === seat.label}
+                      onSelect={chooseSeat}
+                    />
+                  ))}
                   <span class="seat-aisle" aria-hidden="true" />
-                  {rowSeats.slice(5, 10).map((seat) => {
-                    const ch = map[seat.n - 1] ?? '.';
-                    const isSel = selected === seat.label;
-                    const disabled = ch !== '.';
-                    return (
-                      <button
-                        key={seat.label}
-                        type="button"
-                        class="seat-btn"
-                        data-state={ch === '.' ? 'free' : ch === 'h' ? 'held' : 'booked'}
-                        aria-pressed={isSel}
-                        aria-label={seatAriaLabel(seat.n, ch)}
-                        disabled={disabled}
-                        onClick={() => chooseSeat(seat.label)}
-                      >
-                        <span>{seat.label}</span>
-                        <span class="seat-btn-glyph" aria-hidden="true">
-                          {isSel ? '✓' : ch === 'h' ? '/' : ch === 'x' ? '×' : ''}
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {rowSeats.slice(5, 10).map((seat) => (
+                    <SeatButton
+                      key={seat.label}
+                      n={seat.n}
+                      label={seat.label}
+                      state={map[seat.n - 1] ?? '.'}
+                      selected={selected === seat.label}
+                      onSelect={chooseSeat}
+                    />
+                  ))}
                 </div>
               );
             })}
@@ -415,27 +396,16 @@ export function SeatPicker() {
               })}
             </div>
             <div class="mobile-5x2" role="group" aria-label={`Seats in row ${ROWS[activeRow]}`}>
-              {ALL_SEATS.slice(activeRow * 10, activeRow * 10 + 10).map((seat) => {
-                const ch = map[seat.n - 1] ?? '.';
-                const isSel = selected === seat.label;
-                return (
-                  <button
-                    key={seat.label}
-                    type="button"
-                    class="seat-btn"
-                    data-state={ch === '.' ? 'free' : ch === 'h' ? 'held' : 'booked'}
-                    aria-pressed={isSel}
-                    aria-label={seatAriaLabel(seat.n, ch)}
-                    disabled={ch !== '.'}
-                    onClick={() => chooseSeat(seat.label)}
-                  >
-                    <span>{seat.label}</span>
-                    <span class="seat-btn-glyph" aria-hidden="true">
-                      {isSel ? '✓' : ch === 'h' ? '/' : ch === 'x' ? '×' : ''}
-                    </span>
-                  </button>
-                );
-              })}
+              {ALL_SEATS.slice(activeRow * 10, activeRow * 10 + 10).map((seat) => (
+                <SeatButton
+                  key={seat.label}
+                  n={seat.n}
+                  label={seat.label}
+                  state={map[seat.n - 1] ?? '.'}
+                  selected={selected === seat.label}
+                  onSelect={chooseSeat}
+                />
+              ))}
             </div>
           </div>
 
@@ -536,5 +506,36 @@ export function SeatPicker() {
         </aside>
       </div>
     </div>
+  );
+}
+
+function SeatButton({
+  n,
+  label,
+  state,
+  selected,
+  onSelect,
+}: {
+  n: number;
+  label: string;
+  state: string;
+  selected: boolean;
+  onSelect: (label: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      class="seat-btn"
+      data-state={state === '.' ? 'free' : state === 'h' ? 'held' : 'booked'}
+      aria-pressed={selected}
+      aria-label={seatAriaLabel(n, state)}
+      disabled={state !== '.'}
+      onClick={() => onSelect(label)}
+    >
+      <span>{label}</span>
+      <span class="seat-btn-glyph" aria-hidden="true">
+        {selected ? '✓' : state === 'h' ? '/' : state === 'x' ? '×' : ''}
+      </span>
+    </button>
   );
 }

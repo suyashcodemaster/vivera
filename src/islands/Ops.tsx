@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ApiClientError, apiFetch, newIdempotencyKey } from '../client/api.ts';
+import {
+  ApiClientError,
+  apiFetch,
+  errorMessage,
+  newIdempotencyKey,
+  redirectIfUnauthorized,
+} from '../client/api.ts';
 import type {
   AdminAttendeeRow,
   AdminAuditRow,
@@ -67,6 +73,15 @@ export function Ops() {
     window.history.replaceState(null, '', url.toString());
   }
 
+  async function runOpsAction(fn: () => Promise<void>, fallback: string) {
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(errorMessage(e, fallback));
+    }
+  }
+
   async function loadOverview() {
     try {
       const res = await apiFetch<AdminOverviewDto>('/api/admin/overview');
@@ -74,15 +89,12 @@ export function Ops() {
       setDomainInput(res.data.domain ?? '');
       setDenied(false);
     } catch (e) {
-      if (e instanceof ApiClientError && e.code === 'UNAUTHORIZED') {
-        window.location.assign('/login?next=/ops');
-        return;
-      }
+      if (redirectIfUnauthorized(e, '/ops')) return;
       if (e instanceof ApiClientError && e.code === 'FORBIDDEN') {
         setDenied(true);
         return;
       }
-      setError(e instanceof ApiClientError ? e.message : 'Unable to load overview.');
+      setError(errorMessage(e, 'Unable to load overview.'));
     } finally {
       setLoading(false);
     }
@@ -98,8 +110,7 @@ export function Ops() {
       append?: boolean;
     },
   ) {
-    setError(null);
-    try {
+    await runOpsAction(async () => {
       const res = await apiFetch<AdminSearchResponse>('/api/admin/search', {
         method: 'POST',
         body: {
@@ -127,9 +138,7 @@ export function Ops() {
         setAuditRows((prev) => (opts?.append ? [...prev, ...rows] : rows));
         setAuditNext(res.data.next);
       }
-    } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : 'Search failed.');
-    }
+    }, 'Search failed.');
   }
 
   useEffect(() => {
@@ -152,8 +161,7 @@ export function Ops() {
   }, [tab, denied]);
 
   async function onExportCsv(view: 'attendees' | 'transactions') {
-    setError(null);
-    try {
+    await runOpsAction(async () => {
       const res = await apiFetch<string>('/api/admin/export', {
         method: 'POST',
         body: { view },
@@ -170,9 +178,7 @@ export function Ops() {
       a.remove();
       URL.revokeObjectURL(url);
       setNotice(`Exported ${view} CSV (Test Mode).`);
-    } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : 'CSV export failed.');
-    }
+    }, 'CSV export failed.');
   }
 
   async function onUpdateSettings(patch: {
@@ -190,32 +196,27 @@ export function Ops() {
         idempotencyKey: newIdempotencyKey(),
       });
       setNotice(`Settings saved (policy v${res.data.policyRev}).`);
-      await loadOverview();
     } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : 'Settings update failed.');
-      await loadOverview();
+      setError(errorMessage(e, 'Settings update failed.'));
     }
+    await loadOverview();
   }
 
   async function onReconcile(claimId: string) {
-    setError(null);
-    try {
+    await runOpsAction(async () => {
       await apiFetch('/api/admin/reconcile', {
         method: 'POST',
         body: { claimId },
         idempotencyKey: newIdempotencyKey(),
       });
       setNotice(`Reconciliation queued for claim …${claimId.slice(-6)}.`);
-    } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : 'Could not queue reconciliation.');
-    }
+    }, 'Could not queue reconciliation.');
   }
 
   async function onResolveCase(key: string) {
     const note = window.prompt('Resolution note (logged in audit):', 'Verified provider evidence.');
     if (!note || note.trim().length < 3) return;
-    setError(null);
-    try {
+    await runOpsAction(async () => {
       await apiFetch('/api/admin/cases/resolve', {
         method: 'POST',
         body: { key, note: note.trim() },
@@ -224,15 +225,12 @@ export function Ops() {
       setNotice(`Case ${key} resolved.`);
       await runSearch('cases', { filter: 'OPEN', q: '' });
       await loadOverview();
-    } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : 'Case cannot be resolved yet.');
-    }
+    }, 'Case cannot be resolved yet.');
   }
 
   async function onCloseQueue() {
     if (closeQueueReason.trim().length < 3) return;
-    setError(null);
-    try {
+    await runOpsAction(async () => {
       const res = await apiFetch<{ closed: number; remaining: number }>('/api/admin/queue/close', {
         method: 'POST',
         body: { reason: closeQueueReason.trim() },
@@ -241,16 +239,13 @@ export function Ops() {
       setNotice(`Closed ${res.data.closed} waiters (${res.data.remaining} remaining).`);
       setCloseQueueReason('');
       await loadOverview();
-    } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : 'Could not close waitlist.');
-    }
+    }, 'Could not close waitlist.');
   }
 
   async function onSetStaff() {
     if (!staffUid.trim()) return;
-    setError(null);
     const gate = staffGate === 'none' ? null : (Number(staffGate) as Gate);
-    try {
+    await runOpsAction(async () => {
       await apiFetch(`/api/admin/staff/${encodeURIComponent(staffUid.trim())}`, {
         method: 'PUT',
         body: { gate },
@@ -262,16 +257,13 @@ export function Ops() {
           : `Assigned ${staffUid.trim()} to Gate ${gate}.`,
       );
       setStaffUid('');
-    } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : 'Could not update staff grant.');
-    }
+    }, 'Could not update staff grant.');
   }
 
   async function onDeskRedeem(ev: Event) {
     ev.preventDefault();
     if (!deskChecked || !deskRef.trim() || deskReason.trim().length < 3) return;
-    setError(null);
-    try {
+    await runOpsAction(async () => {
       const res = await apiFetch<{ result: string; seat?: string; gate?: Gate }>(
         '/api/admin/desk',
         {
@@ -290,9 +282,7 @@ export function Ops() {
       setDeskReason('');
       setDeskChecked(false);
       await loadOverview();
-    } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : 'Desk redemption failed.');
-    }
+    }, 'Desk redemption failed.');
   }
 
   if (loading) return <div class="skeleton" aria-busy="true" style="min-height:300px" />;
@@ -393,7 +383,7 @@ export function Ops() {
           </div>
 
           <section class="stack-3">
-            <h2 style="margin:0;font-size:1.125rem">Flagged cases & exceptions</h2>
+            <h2 class="ops-section-title">Flagged cases & exceptions</h2>
             <p class="muted" style="margin:0;font-size:0.875rem">
               Pending refunds: {overview.pendingRefunds} · Unallocated captures:{' '}
               {overview.unallocatedCaptures} · Partial refunds: {overview.partialRefunds} ·
@@ -444,7 +434,7 @@ export function Ops() {
           </section>
 
           <section class="card stack-3">
-            <h2 style="margin:0;font-size:1.125rem">Supervised desk redemption</h2>
+            <h2 class="ops-section-title">Supervised desk redemption</h2>
             <p class="muted" style="margin:0;font-size:0.875rem">
               Uses the exact same atomic admission path as camera scans. Check identity in person
               first. Never record ID numbers.
@@ -595,15 +585,10 @@ export function Ops() {
               </tbody>
             </table>
           </div>
-          {txNext && (
-            <button
-              type="button"
-              class="btn btn-secondary"
-              onClick={() => void runSearch('transactions', { after: txNext, append: true })}
-            >
-              Load more
-            </button>
-          )}
+          <LoadMoreButton
+            cursor={txNext}
+            onLoadMore={(after) => void runSearch('transactions', { after, append: true })}
+          />
         </div>
       )}
 
@@ -686,22 +671,17 @@ export function Ops() {
               </tbody>
             </table>
           </div>
-          {attNext && (
-            <button
-              type="button"
-              class="btn btn-secondary"
-              onClick={() => void runSearch('attendees', { after: attNext, append: true })}
-            >
-              Load more
-            </button>
-          )}
+          <LoadMoreButton
+            cursor={attNext}
+            onLoadMore={(after) => void runSearch('attendees', { after, append: true })}
+          />
         </div>
       )}
 
       {tab === 'settings' && overview && (
         <div class="settings-grid">
           <section class="card stack-4">
-            <h2 style="margin:0;font-size:1.125rem">Sales & doors</h2>
+            <h2 class="ops-section-title">Sales & doors</h2>
             <p class="muted" style="margin:0;font-size:0.875rem">
               Current sales: <strong>{overview.sales}</strong> · Doors:{' '}
               <strong>{overview.doors ? 'OPEN' : 'CLOSED'}</strong> · Policy v{overview.policyRev}
@@ -744,7 +724,7 @@ export function Ops() {
           </section>
 
           <section class="card stack-4">
-            <h2 style="margin:0;font-size:1.125rem">Student email domain rule</h2>
+            <h2 class="ops-section-title">Student email domain rule</h2>
             <p class="muted" style="margin:0;font-size:0.875rem">
               Empty allows any verified email. Changes require paused/preview sales and zero active
               holds, checks, or waiters.
@@ -785,7 +765,7 @@ export function Ops() {
           </section>
 
           <section class="card stack-3">
-            <h2 style="margin:0;font-size:1.125rem">Clear waitlist (PAUSED only)</h2>
+            <h2 class="ops-section-title">Clear waitlist (PAUSED only)</h2>
             <div class="field">
               <label for="close-q-reason">Audit reason</label>
               <input
@@ -807,7 +787,7 @@ export function Ops() {
           </section>
 
           <section class="card stack-3">
-            <h2 style="margin:0;font-size:1.125rem">Gate volunteer grants</h2>
+            <h2 class="ops-section-title">Gate volunteer grants</h2>
             <div class="field">
               <label for="staff-uid">Verified Firebase UID</label>
               <input
@@ -837,7 +817,7 @@ export function Ops() {
           </section>
 
           <section class="card stack-3" style="grid-column:1 / -1">
-            <h2 style="margin:0;font-size:1.125rem">Active & recent offline gate loans</h2>
+            <h2 class="ops-section-title">Active & recent offline gate loans</h2>
             <p class="muted" style="margin:0;font-size:0.875rem">
               Dedicated offline scanner loans lock the server-side gate until signed return.
             </p>
@@ -921,15 +901,10 @@ export function Ops() {
               </tbody>
             </table>
           </div>
-          {auditNext && (
-            <button
-              type="button"
-              class="btn btn-secondary"
-              onClick={() => void runSearch('audit', { after: auditNext, append: true })}
-            >
-              Load more
-            </button>
-          )}
+          <LoadMoreButton
+            cursor={auditNext}
+            onLoadMore={(after) => void runSearch('audit', { after, append: true })}
+          />
         </div>
       )}
 
@@ -955,5 +930,20 @@ export function Ops() {
         </aside>
       )}
     </div>
+  );
+}
+
+function LoadMoreButton({
+  cursor,
+  onLoadMore,
+}: {
+  cursor: string | null;
+  onLoadMore: (after: string) => void;
+}) {
+  if (!cursor) return null;
+  return (
+    <button type="button" class="btn btn-secondary" onClick={() => onLoadMore(cursor)}>
+      Load more
+    </button>
   );
 }

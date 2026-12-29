@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ApiClientError, apiFetch } from '../client/api.ts';
+import { ApiClientError, apiFetch, errorMessage, redirectIfUnauthorized } from '../client/api.ts';
 import { signOutCompletely } from '../client/identity.ts';
 import { exportTicketPng, renderQrToCanvas } from '../client/pass-export.ts';
 import type { MeDto, TicketDto } from '../shared/contract.ts';
@@ -30,15 +30,12 @@ export function Pass() {
           if (te instanceof ApiClientError && te.status === 404) {
             setTicket(null);
           } else {
-            setError(te instanceof ApiClientError ? te.message : 'Unable to load pass.');
+            setError(errorMessage(te, 'Unable to load pass.'));
           }
         }
       } catch (e) {
-        if (e instanceof ApiClientError && e.code === 'UNAUTHORIZED') {
-          window.location.assign('/login?next=/ticket');
-          return;
-        }
-        if (active) setError(e instanceof ApiClientError ? e.message : 'Unable to load account.');
+        if (redirectIfUnauthorized(e, '/ticket')) return;
+        if (active) setError(errorMessage(e, 'Unable to load account.'));
       } finally {
         if (active) setLoading(false);
       }
@@ -107,17 +104,7 @@ export function Pass() {
         {me && me.history.length > 0 && (
           <div style="border-top:1px solid var(--rule-light);padding-top:16px">
             <h3 style="margin:0 0 8px;font-size:0.9375rem">Previous attempts</h3>
-            <ul class="history-list">
-              {me.history.map((h) => (
-                <li key={h.claimId}>
-                  <span>
-                    <strong>{h.seat ?? 'Waitlist'}</strong> · {h.state}
-                    {h.refundState ? ` (${h.refundState})` : ''}
-                  </span>
-                  <span class="muted tabular">{formatIstShort(h.updatedMs)}</span>
-                </li>
-              ))}
-            </ul>
+            <HistoryList items={me.history} />
           </div>
         )}
       </div>
@@ -249,20 +236,26 @@ export function Pass() {
       {me && me.history.length > 1 && (
         <section class="card stack-3 no-print">
           <h2 style="margin:0;font-size:1.125rem">Order & attempt history</h2>
-          <ul class="history-list">
-            {me.history.map((h) => (
-              <li key={h.claimId}>
-                <span>
-                  <strong>{h.seat ?? 'Waitlist'}</strong> · {h.state}
-                  {h.paymentStatus ? ` · ${h.paymentStatus}` : ''}
-                  {h.refundState ? ` · refund ${h.refundState}` : ''}
-                </span>
-                <span class="muted tabular">{formatIstShort(h.updatedMs)}</span>
-              </li>
-            ))}
-          </ul>
+          <HistoryList items={me.history} verbose />
         </section>
       )}
     </div>
+  );
+}
+
+function HistoryList({ items, verbose = false }: { items: MeDto['history']; verbose?: boolean }) {
+  return (
+    <ul class="history-list">
+      {items.map((h) => (
+        <li key={h.claimId}>
+          <span>
+            <strong>{h.seat ?? 'Waitlist'}</strong> · {h.state}
+            {verbose && h.paymentStatus ? ` · ${h.paymentStatus}` : ''}
+            {h.refundState ? (verbose ? ` · refund ${h.refundState}` : ` (${h.refundState})`) : ''}
+          </span>
+          <span class="muted tabular">{formatIstShort(h.updatedMs)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

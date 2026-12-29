@@ -43,7 +43,7 @@ export function scheduleCheckingMilestonesInTx(
   for (const offset of RECHECK_OFFSETS_MS) {
     const t = untilMs + offset;
     if (t >= nowMs) {
-      enqueueJobInTx(sql, 'RECHECK', claimId, t);
+      enqueueJobInTx(sql, 'RECHECK', claimId, t, true);
       break;
     }
   }

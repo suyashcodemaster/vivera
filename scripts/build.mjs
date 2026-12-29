@@ -35,17 +35,10 @@ function runPrepare() {
 function runAstroBuild() {
   fs.rmSync(DIST, { recursive: true, force: true });
   const buildId = hashBuildVersion();
-  const hasFirebase = Boolean(
-    process.env.PUBLIC_FIREBASE_API_KEY &&
-    process.env.PUBLIC_FIREBASE_AUTH_DOMAIN &&
-    process.env.PUBLIC_FIREBASE_PROJECT_ID &&
-    process.env.PUBLIC_FIREBASE_APP_ID,
-  );
   const env = {
     ...process.env,
     PUBLIC_VIVERA_BUILD: buildId,
     PUBLIC_VIVERA_LOCAL: localFlag ? 'true' : 'false',
-    PUBLIC_VIVERA_PREVIEW: !localFlag && !hasFirebase ? 'true' : 'false',
   };
   const astroBin = path.join(ROOT, 'node_modules', 'astro', 'bin', 'astro.mjs');
   execFileSync(process.execPath, [astroBin, 'build'], {

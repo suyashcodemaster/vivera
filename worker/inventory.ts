@@ -13,7 +13,6 @@ import {
   getConfig,
   getSeatMap,
   getUserByUid,
-  isOnCooldown,
   type ClaimRow,
   type SqlExec,
 } from './db.ts';
@@ -31,13 +30,16 @@ export interface DueWorkResult {
   timedOutCheckingClaims: string[];
 }
 
-export function enqueueJobInTx(sql: SqlExec, kind: string, target: string, runMs: number): void {
+export function enqueueJobInTx(
+  sql: SqlExec,
+  kind: string,
+  target: string,
+  runMs: number,
+  forceReschedule = false,
+): void {
   const k = `${kind}:${target}`;
   const existing = sql
-    .exec<{ run_ms: number; lease: string | null; lease_until_ms: number | null }>(
-      'SELECT run_ms, lease, lease_until_ms FROM jobs WHERE k = ?',
-      k,
-    )
+    .exec<{ run_ms: number }>('SELECT run_ms FROM jobs WHERE k = ?', k)
     .toArray()[0];
   if (!existing) {
     sql.exec(
@@ -46,6 +48,14 @@ export function enqueueJobInTx(sql: SqlExec, kind: string, target: string, runMs
       kind,
       target,
       runMs,
+    );
+    return;
+  }
+  if (forceReschedule) {
+    sql.exec(
+      'UPDATE jobs SET run_ms = ?, lease = NULL, lease_until_ms = NULL WHERE k = ?',
+      runMs,
+      k,
     );
     return;
   }
@@ -268,7 +278,7 @@ export function processDueClaimsInTx(sql: SqlExec, nowMs: number, batchLimit = 2
         continue;
       }
 
-      if (isOnCooldown(sql, waiter.uid, nowMs)) {
+      if (cooldownRetryAfterMs(sql, waiter.uid, nowMs) !== null) {
         sql.exec(
           "UPDATE claims SET state = 'LEFT', reason = 'COOLDOWN', changed_ms = ? WHERE id = ? AND state = 'WAITING'",
           nowMs,

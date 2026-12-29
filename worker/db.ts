@@ -1,4 +1,4 @@
-import { COOLDOWN_WINDOW_MS, MAX_HOLDS_PER_WINDOW, VERIFY_WINDOW_MS } from '../src/shared/clock.ts';
+import { formatCountdown } from '../src/shared/clock.ts';
 import type {
   AvailabilityDto,
   ClaimDto,
@@ -124,10 +124,6 @@ export interface PaymentGatewayAdapter {
     idempotencyKey: string;
   }): Promise<ProviderRefund>;
   fetchPaymentRefunds(paymentId: string): Promise<ProviderRefund[]>;
-}
-
-export interface ClockAdapter {
-  now(): number;
 }
 
 export interface ConfigRow extends Record<string, SqlStorageValue> {
@@ -399,22 +395,6 @@ export function getQueuePosition(sql: SqlExec, claim: ClaimRow): number | null {
   return row.c + 1;
 }
 
-export function countRecentHolds(sql: SqlExec, uid: string, nowMs: number): number {
-  const since = nowMs - COOLDOWN_WINDOW_MS;
-  const row = sql
-    .exec<{ c: number }>(
-      'SELECT COUNT(*) AS c FROM claims WHERE uid = ? AND held_ms IS NOT NULL AND held_ms >= ?',
-      uid,
-      since,
-    )
-    .one();
-  return row.c;
-}
-
-export function isOnCooldown(sql: SqlExec, uid: string, nowMs: number): boolean {
-  return countRecentHolds(sql, uid, nowMs) >= MAX_HOLDS_PER_WINDOW;
-}
-
 export function getAvailabilityDto(
   sql: SqlExec,
   nowMs: number,
@@ -610,16 +590,14 @@ export function buildRecoveryForClaim(
     }
     const seat = claim.seat !== null ? seatToLabel(claim.seat) : '';
     const hasFailed = latestPay?.status === 'failed';
-    const remSec = Math.max(0, Math.ceil(((claim.until_ms ?? nowMs) - nowMs) / 1000));
-    const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
-    const ss = String(remSec % 60).padStart(2, '0');
+    const countdown = formatCountdown((claim.until_ms ?? nowMs) - nowMs);
     return {
       ...base,
       state: hasFailed ? 'failed' : 'HELD',
       action: 'PAY',
       message: hasFailed
         ? 'Payment failed. Your seat is still held.'
-        : `${seat} is yours for ${mm}:${ss}`,
+        : `${seat} is yours for ${countdown}`,
       canRetry: true,
     };
   }
@@ -658,10 +636,7 @@ export function buildMeDto(
   let ticketRef: string | null = null;
   if (claim && claim.state === 'CONFIRMED') {
     const t = sql
-      .exec<{ ref: string; revoked_ms: number | null }>(
-        'SELECT ref, revoked_ms FROM tickets WHERE claim = ?',
-        claim.id,
-      )
+      .exec<{ ref: string }>('SELECT ref FROM tickets WHERE claim = ?', claim.id)
       .toArray()[0];
     if (t) ticketRef = t.ref;
   }
@@ -748,12 +723,4 @@ export function buildMeDto(
       history,
     },
   };
-}
-
-export function isClaimExpiredChecking(claim: ClaimRow, nowMs: number): boolean {
-  return (
-    claim.state === 'CHECKING' &&
-    claim.until_ms !== null &&
-    nowMs >= claim.until_ms + VERIFY_WINDOW_MS
-  );
 }

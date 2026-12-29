@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ApiClientError, apiFetch } from '../client/api.ts';
+import { ApiClientError, apiFetch, errorMessage, redirectIfUnauthorized } from '../client/api.ts';
 import { GateCamera } from '../client/camera.ts';
 import type { Gate, MeDto, ScanResponseDto, ScanResult } from '../shared/contract.ts';
 import { formatIstDateTime } from '../shared/clock.ts';
@@ -65,11 +65,8 @@ export function Scanner() {
         }
       })
       .catch((e) => {
-        if (e instanceof ApiClientError && e.code === 'UNAUTHORIZED') {
-          window.location.assign('/login?next=/scan');
-          return;
-        }
-        setErr(e instanceof ApiClientError ? e.message : 'Unable to load gate account.');
+        if (redirectIfUnauthorized(e, '/scan')) return;
+        setErr(errorMessage(e, 'Unable to load gate account.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -120,7 +117,7 @@ export function Scanner() {
           message: 'Reply lost. Confirm whether guest passed, then retry this exact scan.',
         });
       } else {
-        setErr(e instanceof ApiClientError ? e.message : 'Scan failed.');
+        setErr(errorMessage(e, 'Scan failed.'));
         setPending(null);
       }
     } finally {

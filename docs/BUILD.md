@@ -1,6 +1,6 @@
 # Vivera BUILD Log
 
-- **Current step:** Live locked preview deployed (`https://vivera.vivera.workers.dev`, smoke `11/11` PASS). GitHub repo published. Awaiting Firebase console ToS/"Add Firebase" on `vivera-vit-2027`, `ADMIN_UID`, and Razorpay Test Mode credentials.
+- **Current step:** Phase 5 minimization complete (5 files removed, 4 subtle bugs fixed, `0 errors / 0 warnings / 0 hints`). Auth-enabled Worker preview deployed at `https://vivera.vivera.workers.dev` and GitHub `main` updated. Awaiting `ADMIN_UID` and Razorpay Test Mode credentials.
 - **Repo root:** `e:/My Drive/Work/Learning-Coding/Submissions/vivera`
 - **Changed contracts:** Extracted `wrangler.jsonc` and `worker/sql/001.sql` verbatim; added `encodeRpcError`/`decodeRpcError` RPC boundary; pinned `vitest@4.1.0` for `@cloudflare/vitest-pool-workers@0.23.0`.
 - **Test commands / results:**

@@ -39,7 +39,7 @@ async function getFirebaseAuth() {
   return { auth, authMod };
 }
 
-export async function exchangeTokenForSession(idToken: string): Promise<SessionDto> {
+async function exchangeTokenForSession(idToken: string): Promise<SessionDto> {
   const res = await apiFetch<SessionDto>('/api/session', {
     method: 'POST',
     extraHeaders: { Authorization: `Bearer ${idToken}` },

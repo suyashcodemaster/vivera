@@ -83,13 +83,12 @@ export function Login() {
     window.location.assign(nextPath);
   }
 
-  async function onGoogle() {
+  async function runAuthAction(fn: () => Promise<void>) {
     setError(null);
     setNotice(null);
     setBusy(true);
     try {
-      const session = await signInWithGooglePopup();
-      finishSignIn(session);
+      await fn();
     } catch (err) {
       setError(mapAuthError(err));
     } finally {
@@ -97,12 +96,16 @@ export function Login() {
     }
   }
 
+  async function onGoogle() {
+    await runAuthAction(async () => {
+      const session = await signInWithGooglePopup();
+      finishSignIn(session);
+    });
+  }
+
   async function onSubmit(ev: Event) {
     ev.preventDefault();
-    setError(null);
-    setNotice(null);
-    setBusy(true);
-    try {
+    await runAuthAction(async () => {
       if (mode === 'reset') {
         await sendResetEmail(email);
         setNotice('Password reset link sent if an account exists for that email.');
@@ -124,43 +127,27 @@ export function Login() {
         return;
       }
       finishSignIn(res.session);
-    } catch (err) {
-      setError(mapAuthError(err));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   async function onResend() {
     if (resendCooldown > 0) return;
-    setError(null);
-    setBusy(true);
-    try {
+    await runAuthAction(async () => {
       await resendVerificationEmail();
       setResendCooldown(60);
       setNotice('Verification email sent again. Allow a minute for delivery.');
-    } catch (err) {
-      setError(mapAuthError(err));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   async function onCheckVerified() {
-    setError(null);
-    setBusy(true);
-    try {
+    await runAuthAction(async () => {
       const res = await checkVerificationAndExchange();
       if (!res.verified || !res.session) {
         setNotice('Email is not marked verified yet. Open the link in your inbox, then retry.');
         return;
       }
       finishSignIn(res.session);
-    } catch (err) {
-      setError(mapAuthError(err));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   async function onSwitchAccount() {
@@ -174,9 +161,7 @@ export function Login() {
 
   async function onLocalSignIn(uid: string) {
     if (!localMode) return;
-    setError(null);
-    setBusy(true);
-    try {
+    await runAuthAction(async () => {
       const res = await fetch(`/__local/login?uid=${encodeURIComponent(uid)}`, {
         method: 'POST',
         headers: { 'X-Vivera': '1' },
@@ -184,11 +169,7 @@ export function Login() {
       if (!res.ok) throw new Error('LOCAL_LOGIN_FAILED');
       const body = (await res.json()) as { data: SessionDto };
       finishSignIn(body.data);
-    } catch (err) {
-      setError(mapAuthError(err));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   if (checkingMe) {
