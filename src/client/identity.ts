@@ -1,0 +1,155 @@
+import type { SessionDto } from '../shared/contract.ts';
+import { apiFetch, broadcastAuthLogout } from './api.ts';
+
+interface FirebaseConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
+}
+
+function getFirebaseConfig(): FirebaseConfig | null {
+  const apiKey = import.meta.env.PUBLIC_FIREBASE_API_KEY;
+  const authDomain = import.meta.env.PUBLIC_FIREBASE_AUTH_DOMAIN;
+  const projectId = import.meta.env.PUBLIC_FIREBASE_PROJECT_ID;
+  const appId = import.meta.env.PUBLIC_FIREBASE_APP_ID;
+  if (!apiKey || !authDomain || !projectId || !appId) return null;
+  return { apiKey, authDomain, projectId, appId };
+}
+
+export function isLocalFixtureMode(): boolean {
+  return import.meta.env.PUBLIC_VIVERA_LOCAL === 'true';
+}
+
+export function hasFirebaseConfig(): boolean {
+  return getFirebaseConfig() !== null;
+}
+
+async function getFirebaseAuth() {
+  const cfg = getFirebaseConfig();
+  if (!cfg) {
+    throw new Error('FIREBASE_NOT_CONFIGURED');
+  }
+  const [{ initializeApp, getApps }, authMod] = await Promise.all([
+    import('firebase/app'),
+    import('firebase/auth'),
+  ]);
+  const app = getApps().length > 0 ? getApps()[0] : initializeApp(cfg);
+  const auth = authMod.getAuth(app);
+  return { auth, authMod };
+}
+
+export async function exchangeTokenForSession(idToken: string): Promise<SessionDto> {
+  const res = await apiFetch<SessionDto>('/api/session', {
+    method: 'POST',
+    extraHeaders: { Authorization: `Bearer ${idToken}` },
+    skipAuthRetry: true,
+  });
+  return res.data;
+}
+
+export async function signInWithGooglePopup(): Promise<SessionDto> {
+  const { auth, authMod } = await getFirebaseAuth();
+  const provider = new authMod.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const cred = await authMod.signInWithPopup(auth, provider);
+  await authMod.reload(cred.user);
+  const token = await cred.user.getIdToken(true);
+  return exchangeTokenForSession(token);
+}
+
+export async function signInWithEmail(
+  email: string,
+  password: string,
+): Promise<{
+  verified: boolean;
+  session?: SessionDto;
+  email: string;
+}> {
+  const { auth, authMod } = await getFirebaseAuth();
+  const cred = await authMod.signInWithEmailAndPassword(auth, email.trim(), password);
+  await authMod.reload(cred.user);
+  if (!cred.user.emailVerified) {
+    return { verified: false, email: cred.user.email ?? email.trim() };
+  }
+  const token = await cred.user.getIdToken(true);
+  const session = await exchangeTokenForSession(token);
+  return { verified: true, session, email: cred.user.email ?? email.trim() };
+}
+
+export async function createAccountWithEmail(
+  email: string,
+  password: string,
+): Promise<{ email: string }> {
+  const { auth, authMod } = await getFirebaseAuth();
+  const cred = await authMod.createUserWithEmailAndPassword(auth, email.trim(), password);
+  const actionCodeSettings = {
+    url: `${window.location.origin}/login`,
+    handleCodeInApp: false,
+  };
+  await authMod.sendEmailVerification(cred.user, actionCodeSettings);
+  return { email: cred.user.email ?? email.trim() };
+}
+
+export async function resendVerificationEmail(): Promise<void> {
+  const { auth, authMod } = await getFirebaseAuth();
+  if (!auth.currentUser) throw new Error('NO_CURRENT_USER');
+  await authMod.sendEmailVerification(auth.currentUser, {
+    url: `${window.location.origin}/login`,
+    handleCodeInApp: false,
+  });
+}
+
+export async function checkVerificationAndExchange(): Promise<{
+  verified: boolean;
+  session?: SessionDto;
+}> {
+  const { auth, authMod } = await getFirebaseAuth();
+  if (!auth.currentUser) return { verified: false };
+  await authMod.reload(auth.currentUser);
+  if (!auth.currentUser.emailVerified) return { verified: false };
+  const token = await auth.currentUser.getIdToken(true);
+  const session = await exchangeTokenForSession(token);
+  return { verified: true, session };
+}
+
+export async function sendResetEmail(email: string): Promise<void> {
+  const { auth, authMod } = await getFirebaseAuth();
+  await authMod.sendPasswordResetEmail(auth, email.trim(), {
+    url: `${window.location.origin}/login`,
+    handleCodeInApp: false,
+  });
+}
+
+export async function refreshFirebaseSession(): Promise<boolean> {
+  if (isLocalFixtureMode()) {
+    return false;
+  }
+  const cfg = getFirebaseConfig();
+  if (!cfg) return false;
+  const { auth, authMod } = await getFirebaseAuth();
+  const user = auth.currentUser;
+  if (!user) return false;
+  await authMod.reload(user);
+  if (!user.emailVerified) return false;
+  const token = await user.getIdToken(true);
+  await exchangeTokenForSession(token);
+  return true;
+}
+
+export async function signOutCompletely(): Promise<void> {
+  try {
+    await apiFetch('/api/session', { method: 'DELETE', skipAuthRetry: true });
+  } catch {
+    // Continue clearing client state
+  }
+  if (!isLocalFixtureMode() && hasFirebaseConfig()) {
+    try {
+      const { auth, authMod } = await getFirebaseAuth();
+      await authMod.signOut(auth);
+    } catch {
+      // Ignore
+    }
+  }
+  broadcastAuthLogout();
+}

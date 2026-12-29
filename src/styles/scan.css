@@ -1,0 +1,93 @@
+/* Gate Scanner (/scan) — high contrast, 48px+ targets, zero ledger clutter */
+.scan-wrap {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--margin-x) var(--space-6);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.scan-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: #000000;
+  border: 2px solid var(--paper);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.scan-viewport video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scan-result-panel {
+  min-height: 196px;
+  padding: var(--space-5);
+  border: 2px solid var(--paper);
+  background: var(--ink-soft);
+  color: var(--paper);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-2);
+}
+
+.scan-result-panel[data-result='ADMIT'] {
+  background: var(--ok);
+  border-color: #ffffff;
+  color: var(--on-status);
+}
+
+.scan-result-panel[data-result='WRONG_GATE'],
+.scan-result-panel[data-result='REVIEW'],
+.scan-result-panel[data-result='CLOSED'],
+.scan-result-panel[data-result='GATE_LOCKED'],
+.scan-result-panel[data-result='NO_CONNECTION'] {
+  background: var(--warn);
+  border-color: #ffffff;
+  color: var(--on-status);
+}
+
+.scan-result-panel[data-result='ALREADY'],
+.scan-result-panel[data-result='INVALID'],
+.scan-result-panel[data-result='REVOKED'] {
+  background: var(--bad);
+  border-color: #ffffff;
+  color: var(--on-status);
+}
+
+.scan-verdict {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 10vw, 4rem);
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.scan-detail {
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.scan-sub {
+  font-size: 0.9375rem;
+  margin: 0;
+}
+
+.scan-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.scan-manual {
+  border-top: 1px solid var(--rule-dark);
+  padding-top: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+}

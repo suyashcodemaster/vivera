@@ -1,0 +1,125 @@
+---
+import ActionStrip from '../components/ActionStrip.astro';
+import Shell from '../layouts/Shell.astro';
+import '../styles/poster.css';
+---
+
+<Shell
+  title="Help & policies · Vivera"
+  description="Eligibility, waitlist fairness, 5-minute holds, Test Mode payments, refunds, gate scanning, and privacy."
+  theme="paper"
+  stickyStrip={true}
+>
+  <section class="page-hero">
+    <div class="container">
+      <p class="meta-label">Rules & answers</p>
+      <h1 class="page-title">Help</h1>
+      <p class="page-lead">
+        Plain-language policies for this demo show. Every booking runs in Razorpay Test Mode — no
+        real money is charged.
+      </p>
+      <nav class="faq-jump" aria-label="Help topics">
+        <a href="#eligibility">Eligibility</a>
+        <a href="#queue">Waitlist</a>
+        <a href="#payment">Payments</a>
+        <a href="#refund">Refunds</a>
+        <a href="#gate">Gate entry</a>
+        <a href="#privacy">Privacy</a>
+      </nav>
+    </div>
+  </section>
+
+  <section class="container faq-list">
+    <details id="eligibility" class="faq-item" open>
+      <summary>Who can book a seat?</summary>
+      <div class="faq-body">
+        <p>
+          One verified account (Google or verified email/password) can hold one seat, wait in the
+          queue, or own one ticket at a time. These states are mutually exclusive.
+        </p>
+        <p>
+          When the organizer enables the VIT-only setting, booking requires an exact verified
+          <code>@vitstudent.ac.in</code> address. Lookalikes and subdomains are rejected.
+        </p>
+      </div>
+    </details>
+
+    <details id="queue" class="faq-item">
+      <summary>How do holds and the waitlist work?</summary>
+      <div class="faq-body">
+        <p>
+          Pressing Hold reserves your chosen seat for exactly <strong>300 seconds</strong> (5
+          minutes) on the server clock. Maximum two holds per account inside any rolling 15-minute
+          window.
+        </p>
+        <p>
+          If all 100 seats are held or booked, you can opt into the free FIFO waitlist. Released
+          seats go automatically to the earliest waiting account with a fresh 5-minute timer that
+          starts even if your tab is closed.
+        </p>
+      </div>
+    </details>
+
+    <details id="payment" class="faq-item">
+      <summary>What happens if payment is slow or the tab closes?</summary>
+      <div class="faq-body">
+        <p>
+          Vivera uses Razorpay Test Mode with automatic capture. When your 5-minute hold expires
+          with an open order, your seat stays protected in a non-payable 90-second verification
+          window while server reconciliation checks the provider.
+        </p>
+        <p>
+          Never pay twice when you see “Checking your payment.” Refreshing or switching phones
+          resumes the exact same claim and order.
+        </p>
+      </div>
+    </details>
+
+    <details id="refund" class="faq-item">
+      <summary>When is a payment refunded?</summary>
+      <div class="faq-body">
+        <p>
+          Verified captures that arrive without timely submission proof before the hold deadline, or
+          duplicate captures on an already confirmed claim, are automatically queued for a full
+          idempotent refund and never issue a second ticket.
+        </p>
+        <p>
+          A full refund on an issued ticket revokes its QR immediately. Refunds after entry or
+          during an offline scanner loan keep the seat blocked for supervisor review.
+        </p>
+      </div>
+    </details>
+
+    <details id="gate" class="faq-item">
+      <summary>How does gate entry work?</summary>
+      <div class="faq-body">
+        <p>
+          Rows A–E enter at Gate 1; rows F–J enter at Gate 2. Each ticket is redeemed atomically
+          online so a copied QR can never increment admissions twice. Wrong-gate scans redirect you
+          without consuming the pass.
+        </p>
+        <p>
+          If your phone battery dies or camera fails, bring your booking details to the organizer
+          help desk beside Gate 1.
+        </p>
+      </div>
+    </details>
+
+    <details id="privacy" class="faq-item">
+      <summary>What data is stored?</summary>
+      <div class="faq-body">
+        <p>
+          Vivera stores only your Firebase UID, verified email, display name, seat claim, order and
+          payment IDs, and scan audit trail. No card numbers, UPI PINs, bank credentials, or ID
+          photos are ever stored.
+        </p>
+        <p>
+          Admin ledger views mask email addresses by default and log an audit entry whenever a
+          single record detail is deliberately revealed.
+        </p>
+      </div>
+    </details>
+  </section>
+
+  <ActionStrip slot="after-footer" />
+</Shell>

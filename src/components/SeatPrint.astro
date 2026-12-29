@@ -1,0 +1,53 @@
+---
+import { ALL_STROKES } from '../shared/seat.ts';
+
+interface Props {
+  variant?: 'poster' | 'macro';
+  class?: string;
+}
+
+const { variant = 'poster', class: extraClass = '' } = Astro.props;
+const label =
+  variant === 'macro'
+    ? 'Decorative close-up of the 100-line Vivera print'
+    : 'Vivera poster artwork: 100 fine lines arranged in two fans forming a V, representing 100 numbered seats';
+---
+
+{variant === 'macro' ? (
+  <svg
+    viewBox="240 160 520 260"
+    preserveAspectRatio="xMidYMid slice"
+    class={extraClass}
+    role="img"
+    aria-label={label}
+  >
+    <rect x="0" y="0" width="1000" height="640" fill="#111412" />
+    {ALL_STROKES.map((st) => (
+      <line
+        x1={st.x1}
+        y1={st.y1}
+        x2={st.x2}
+        y2={st.y2}
+        stroke={st.gold ? '#FFD589' : '#FF6238'}
+        stroke-width="3"
+        stroke-linecap="butt"
+      />
+    ))}
+  </svg>
+) : (
+  <div class={`seat-print-frame ${extraClass}`}>
+    <svg viewBox="0 0 1000 640" class="seat-print-svg" role="img" aria-label={label}>
+      {ALL_STROKES.map((st) => (
+        <line
+          x1={st.x1}
+          y1={st.y1}
+          x2={st.x2}
+          y2={st.y2}
+          stroke={st.gold ? '#FFD589' : '#FF6238'}
+          stroke-width="3"
+          stroke-linecap="butt"
+        />
+      ))}
+    </svg>
+  </div>
+)}

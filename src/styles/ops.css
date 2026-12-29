@@ -1,0 +1,133 @@
+/* Organizer Operations (/ops) */
+.ops-wrap {
+  padding: var(--space-5) 0 var(--space-7);
+}
+
+.ops-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 2px solid var(--ink);
+  background: #ffffff;
+}
+
+@media (min-width: 640px) {
+  .ops-totals {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .ops-totals {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.ops-stat {
+  padding: var(--space-3) var(--space-4);
+  border-right: 1px solid var(--rule-light);
+  border-bottom: 1px solid var(--rule-light);
+}
+
+.ops-stat-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted-light);
+}
+
+.ops-stat-val {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+
+.ops-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border-bottom: 2px solid var(--ink);
+}
+
+.ops-tab {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+}
+
+.ops-tab[aria-selected='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.ops-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.ops-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--ink);
+  background: #ffffff;
+}
+
+.ops-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.ops-table th,
+.ops-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule-light);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ops-table th {
+  background: var(--paper-deep);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.ops-drawer {
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  padding: var(--space-5);
+}
+
+.ops-timeline {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+
+.ops-timeline li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px dashed var(--rule-light);
+  font-size: 0.875rem;
+}
+
+.settings-grid {
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (min-width: 768px) {
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

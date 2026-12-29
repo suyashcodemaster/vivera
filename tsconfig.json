@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable", "WebWorker"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["node"]
+  },
+  "include": ["worker-configuration.d.ts", "worker/**/*.ts", "src/shared/**/*.ts", "src/event.ts", "tests/local/**/*.ts", "tests/unit/**/*.ts"],
+  "exclude": ["node_modules", "dist", ".astro", "src/islands", "src/client", "src/pages", "src/components", "src/layouts", "tests/worker", "tests/e2e"]
+}

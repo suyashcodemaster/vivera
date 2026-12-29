@@ -1,0 +1,71 @@
+---
+import ActionStrip from '../components/ActionStrip.astro';
+import SeatPrint from '../components/SeatPrint.astro';
+import { EVENT } from '../event.ts';
+import Shell from '../layouts/Shell.astro';
+import '../styles/poster.css';
+
+const icsContent = [
+  'BEGIN:VCALENDAR',
+  'VERSION:2.0',
+  'PRODID:-//Vivera//Demo Event//EN',
+  'BEGIN:VEVENT',
+  `UID:${EVENT.slug}@vivera.demo`,
+  'DTSTAMP:20270101T000000Z',
+  'DTSTART:20270220T120000Z',
+  'DTEND:20270220T150000Z',
+  `SUMMARY:${EVENT.name} (Demo Event)`,
+  `LOCATION:${EVENT.venue}`,
+  `DESCRIPTION:${EVENT.disclaimer}. Doors 17:30 IST, headline 19:00 IST, close 20:30 IST.`,
+  'END:VEVENT',
+  'END:VCALENDAR',
+].join('\r\n');
+const icsHref = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsContent)}`;
+---
+
+<Shell
+  title="The night · Vivera"
+  description="Schedule for Vivera at VIT Vellore (demo). Doors 17:30 IST, support 18:30, headline set 19:00, close 20:30."
+  theme="paper"
+  stickyStrip={true}
+>
+  <div class="macro-crop">
+    <SeatPrint variant="macro" />
+  </div>
+
+  <section class="page-hero">
+    <div class="container">
+      <p class="meta-label">Schedule · IST</p>
+      <h1 class="page-title">The night</h1>
+      <p class="page-lead">
+        {EVENT.dateDisplay} at {EVENT.venue}. Illustrative timetable for this demo show.
+      </p>
+      <div class="row-wrap" style="padding-top:20px">
+        <a class="btn btn-primary" href="/seats">
+          Choose your seat · ₹199
+        </a>
+        <a class="btn btn-secondary" href={icsHref} download="vivera-demo.ics">
+          Download calendar (.ics)
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="container">
+    <ol class="timeline">
+      {EVENT.schedule.map((slot) => (
+        <li class="timeline-row">
+          <time class="timeline-time" datetime={slot.iso}>
+            {slot.time}
+          </time>
+          <div class="timeline-body">
+            <h2 class="timeline-label">{slot.label}</h2>
+            <p class="timeline-detail">{slot.detail}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <ActionStrip slot="after-footer" />
+</Shell>

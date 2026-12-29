@@ -1,0 +1,12 @@
+# Local Worker vars template (never commit real secrets).
+# Real deployment settings live in ignored .secrets.local.json created by scripts/prepare.mjs.
+APP_ORIGIN=http://127.0.0.1:8787
+FIREBASE_PROJECT_ID=
+FIREBASE_API_KEY=
+ADMIN_UID=
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_WEBHOOK_SECRET=
+RAZORPAY_ACCOUNT_ID=
+PASS_KEY=
+OFFLINE_GATES=false

@@ -1,0 +1,72 @@
+---
+interface Props {
+  currentPath: string;
+}
+const { currentPath } = Astro.props;
+const items = [
+  {
+    num: '01',
+    href: '/seats',
+    title: 'Choose your seat',
+    desc: 'Live 100-seat plan · ₹199 Test Mode',
+  },
+  {
+    num: '02',
+    href: '/night',
+    title: 'The night',
+    desc: '17:30 doors, support, headline set, close',
+  },
+  { num: '03', href: '/entry', title: 'Getting in', desc: 'Gate 1 (A–E), Gate 2 (F–J), help desk' },
+  {
+    num: '04',
+    href: '/help',
+    title: 'Help & rules',
+    desc: '5-minute holds, waitlist, refunds, privacy',
+  },
+  { num: '05', href: '/ticket', title: 'My pass', desc: 'View, save PNG, or check order status' },
+];
+---
+
+<dialog id="set-list-menu" class="set-list-menu" aria-label="Site navigation">
+  <div class="menu-inner">
+    <div class="menu-head">
+      <span class="wordmark" style="color:var(--ink)">
+        <span class="wordmark-dot" aria-hidden="true"></span>
+        VIVERA
+      </span>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        id="menu-close-btn"
+        aria-label="Close menu"
+      >
+        Close
+      </button>
+    </div>
+
+    <ul class="menu-list">
+      {items.map((item) => (
+        <li>
+          <a href={item.href} aria-current={currentPath === item.href ? 'page' : undefined}>
+            <span class="menu-num" aria-hidden="true">
+              {item.num}
+            </span>
+            <span>
+              <span class="menu-title">{item.title}</span>
+              <span class="menu-desc">{item.desc}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+
+    <div class="menu-footer">
+      <a class="btn btn-primary" href="/seats">
+        Choose your seat · ₹199
+      </a>
+      <p style="margin:0;font-size:0.8125rem;color:var(--muted-light)">
+        Student project · Demo event · Test payments only
+      </p>
+    </div>
+  </div>
+</dialog>

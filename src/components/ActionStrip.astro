@@ -1,0 +1,25 @@
+---
+interface Props {
+  label?: string;
+  meta?: string;
+  href?: string;
+  cta?: string;
+}
+
+const {
+  label = '100 seats · ₹199',
+  meta = 'Test Mode · 20 Feb 2027',
+  href = '/seats',
+  cta = 'Choose seat',
+} = Astro.props;
+---
+
+<div class="action-strip" role="region" aria-label="Quick action">
+  <div class="action-strip-meta">
+    <strong>{label}</strong>
+    <span>{meta}</span>
+  </div>
+  <a class="btn btn-primary btn-sm" href={href}>
+    {cta}
+  </a>
+</div>

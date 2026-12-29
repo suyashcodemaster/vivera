@@ -1,0 +1,61 @@
+---
+import SetListMenu from './SetListMenu.astro';
+
+interface Props {
+  currentPath: string;
+  taskTitle?: string;
+  exitHref?: string;
+  exitLabel?: string;
+}
+
+const { currentPath, taskTitle, exitHref = '/', exitLabel = 'Exit' } = Astro.props;
+const nav = [
+  { href: '/night', label: 'The night' },
+  { href: '/entry', label: 'Getting in' },
+  { href: '/help', label: 'Help' },
+  { href: '/ticket', label: 'My pass' },
+];
+---
+
+<header class="masthead">
+  <div class="container masthead-inner">
+    {taskTitle ? (
+      <>
+        <span class="task-header-label">{taskTitle}</span>
+        <a class="btn btn-secondary btn-sm" href={exitHref}>
+          {exitLabel}
+        </a>
+      </>
+    ) : (
+      <>
+        <a class="wordmark" href="/" aria-label="Vivera home">
+          <span class="wordmark-dot" aria-hidden="true"></span>
+          VIVERA
+        </a>
+        <nav class="desktop-nav" aria-label="Primary">
+          {nav.map((item) => (
+            <a href={item.href} aria-current={currentPath === item.href ? 'page' : undefined}>
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <div class="mobile-actions">
+          <a class="btn btn-secondary btn-sm" href="/ticket">
+            My pass
+          </a>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            id="menu-open-btn"
+            aria-haspopup="dialog"
+            aria-controls="set-list-menu"
+          >
+            Menu
+          </button>
+        </div>
+      </>
+    )}
+  </div>
+</header>
+
+{!taskTitle && <SetListMenu currentPath={currentPath} />}

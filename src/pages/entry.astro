@@ -1,0 +1,76 @@
+---
+import ActionStrip from '../components/ActionStrip.astro';
+import { EVENT } from '../event.ts';
+import Shell from '../layouts/Shell.astro';
+import '../styles/poster.css';
+---
+
+<Shell
+  title="Getting in · Vivera"
+  description="Gate 1 for rows A–E, Gate 2 for rows F–J, saved pass instructions, and help desk information."
+  theme="paper"
+  stickyStrip={true}
+>
+  <section class="page-hero">
+    <div class="container">
+      <p class="meta-label">Wayfinding & gates</p>
+      <h1 class="page-title">Getting in</h1>
+      <p class="page-lead">
+        {EVENT.venue}. Doors open at {EVENT.doorsDisplay}. Check your seat row to pick the right
+        gate before you queue.
+      </p>
+    </div>
+  </section>
+
+  <section class="container">
+    <div class="gate-band">
+      <article class="gate-card">
+        <p class="gate-card-num">GATE 1</p>
+        <h2>Rows A–E · Seats 01 to 50</h2>
+        <p class="muted" style="margin:0">
+          Front half of the auditorium. A01–E10 enter here. Volunteers scan your pass once; wrong
+          gate scans leave your pass unused.
+        </p>
+      </article>
+      <article class="gate-card">
+        <p class="gate-card-num">GATE 2</p>
+        <h2>Rows F–J · Seats 51 to 100</h2>
+        <p class="muted" style="margin:0">
+          Rear half of the auditorium. F01–J10 enter here. Bring your saved high-contrast PNG for
+          fastest scanning.
+        </p>
+      </article>
+    </div>
+
+    <div class="grid-12" style="padding:40px 0 64px">
+      <div class="stack-3" style="grid-column:1 / -1">
+        <h2 style="margin:0;font-size:1.5rem">Before leaving Wi-Fi</h2>
+        <p style="margin:0;max-width:65ch">
+          Open <a href="/ticket">My pass</a> and tap <strong>Save pass PNG</strong>. Turn up screen
+          brightness at the gate. Treat the QR code like a physical ticket — do not share
+          screenshots publicly.
+        </p>
+      </div>
+      <div
+        class="stack-3"
+        style="grid-column:1 / -1;padding-top:24px;border-top:1px solid var(--rule-light)"
+      >
+        <h2 style="margin:0;font-size:1.5rem">Dead phone or camera issue?</h2>
+        <p style="margin:0;max-width:65ch">
+          Head to the organizer help desk beside Gate 1. Staff look up your booking reference and
+          verify your account and payment in person before using the exact same single-use admission
+          record. Payment screenshots alone are never accepted.
+        </p>
+      </div>
+      {EVENT.directionsUrl && (
+        <div style="grid-column:1 / -1;padding-top:16px">
+          <a class="btn btn-secondary" href={EVENT.directionsUrl} rel="noopener noreferrer">
+            Open verified directions
+          </a>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <ActionStrip slot="after-footer" />
+</Shell>

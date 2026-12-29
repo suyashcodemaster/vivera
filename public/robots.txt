@@ -1,0 +1,12 @@
+User-agent: *
+Disallow: /api/
+Disallow: /ops
+Disallow: /scan
+Disallow: /checkout
+Disallow: /ticket
+Disallow: /login
+Allow: /
+Allow: /night
+Allow: /entry
+Allow: /help
+Allow: /seats

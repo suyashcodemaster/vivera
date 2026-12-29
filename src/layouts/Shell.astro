@@ -1,0 +1,103 @@
+---
+import Masthead from '../components/Masthead.astro';
+import { EVENT } from '../event.ts';
+import '../styles/tokens.css';
+import '../styles/base.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  theme?: 'ink' | 'paper';
+  taskTitle?: string;
+  exitHref?: string;
+  exitLabel?: string;
+  stickyStrip?: boolean;
+  hideDemoRibbon?: boolean;
+}
+
+const {
+  title,
+  description = 'Vivera — 100 numbered seats, one night at VIT Vellore (demo). ₹199 per seat in Razorpay Test Mode.',
+  theme = 'paper',
+  taskTitle,
+  exitHref,
+  exitLabel,
+  stickyStrip = false,
+  hideDemoRibbon = false,
+} = Astro.props;
+
+const currentPath = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+const bodyClass = [
+  theme === 'ink' ? 'theme-ink' : 'theme-paper',
+  stickyStrip ? 'has-sticky-strip' : '',
+]
+  .filter(Boolean)
+  .join(' ');
+---
+
+<!doctype html>
+<html lang="en" class={theme === 'ink' ? 'theme-ink' : 'theme-paper'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/fonts/anton-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <slot name="head" />
+  </head>
+  <body class={bodyClass}>
+    <a class="skip-link" href="#main-content">
+      Skip to content
+    </a>
+
+    <Masthead
+      currentPath={currentPath}
+      taskTitle={taskTitle}
+      exitHref={exitHref}
+      exitLabel={exitLabel}
+    />
+
+    {!hideDemoRibbon && (
+      <div class="demo-ribbon">
+        <div class="container">{EVENT.disclaimer}</div>
+      </div>
+    )}
+
+    <main id="main-content" tabindex="-1">
+      <slot />
+    </main>
+
+    {!taskTitle && (
+      <footer class="site-footer">
+        <div class="container footer-row">
+          <span>
+            <strong>VIVERA</strong> · {EVENT.venue} · {EVENT.dateDisplay}
+          </span>
+          <span>{EVENT.disclaimer}</span>
+        </div>
+      </footer>
+    )}
+
+    <slot name="after-footer" />
+
+    {!taskTitle && <script>
+      const openBtn = document.getElementById('menu-open-btn');
+      const closeBtn = document.getElementById('menu-close-btn');
+      const dialog = document.getElementById('set-list-menu');
+      if (openBtn && dialog instanceof HTMLDialogElement) {
+        openBtn.addEventListener('click', () => {
+          dialog.showModal();
+          closeBtn?.focus();
+        });
+        closeBtn?.addEventListener('click', () => dialog.close());
+        dialog.addEventListener('click', (e) => {
+          if (e.target === dialog) dialog.close();
+        });
+        dialog.addEventListener('close', () => {
+          openBtn.focus();
+        });
+      }
+    </script>}
+  </body>
+</html>

@@ -1,0 +1,90 @@
+/* Vivera Design Tokens — Section 03 */
+@font-face {
+  font-family: 'Anton';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/anton-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'DM Sans Variable';
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+  src: url('/fonts/dm-sans-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Anton Fallback';
+  src: local('Impact'), local('Arial Narrow'), local('Helvetica Condensed');
+  size-adjust: 92%;
+  ascent-override: 108%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'DM Sans Fallback';
+  src: local('Segoe UI'), local('Helvetica Neue'), local('Arial');
+  size-adjust: 101%;
+  ascent-override: 94%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --ink: #111412;
+  --ink-soft: #1c211e;
+  --paper: #f6f1e5;
+  --paper-deep: #ebe3d0;
+  --orange: #ff6238;
+  --orange-hover: #ff7752;
+  --orange-on-paper: #973214;
+  --gold: #ffd589;
+  --muted-dark: #b8beb8;
+  --muted-light: #515851;
+  --rule-dark: rgba(246, 241, 229, 0.2);
+  --rule-light: rgba(17, 20, 18, 0.2);
+
+  --ok: #12553d;
+  --warn: #744100;
+  --bad: #922b32;
+  --on-status: #ffffff;
+
+  --font-display: 'Anton', 'Anton Fallback', Impact, sans-serif;
+  --font-body:
+    'DM Sans Variable', 'DM Sans Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 40px;
+  --space-7: 64px;
+  --space-8: 96px;
+
+  --radius-control: 4px;
+  --max-width: 1280px;
+  --gutter: 12px;
+  --margin-x: 16px;
+
+  --t-fast: 90ms;
+  --t-panel: 150ms;
+  --t-intro: 320ms;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --gutter: 16px;
+    --margin-x: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --gutter: 24px;
+    --margin-x: 48px;
+  }
+}

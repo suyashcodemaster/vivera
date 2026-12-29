@@ -1,0 +1,46 @@
+{
+  "name": "vivera",
+  "version": "1.0.0",
+  "description": "Vivera — 100 numbered seats, one night (VIT Vellore demo, Razorpay Test Mode)",
+  "type": "module",
+  "scripts": {
+    "prepare:app": "node scripts/prepare.mjs",
+    "dev": "node scripts/dev.mjs",
+    "check": "node scripts/prepare.mjs && astro check && tsc --noEmit && prettier --check \"src/**/*.{astro,ts,tsx,css}\" \"worker/**/*.ts\" \"scripts/**/*.mjs\" \"tests/**/*.ts\"",
+    "test:unit": "vitest run --config vitest.config.ts",
+    "test:worker": "vitest run --config vitest.worker.config.ts",
+    "test:e2e": "playwright test --project=chromium",
+    "test:load": "node scripts/load.mjs",
+    "build": "node scripts/build.mjs",
+    "budget": "node scripts/assert-budget.mjs",
+    "release": "node scripts/release.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@astrojs/preact": "^6.1.7",
+    "@fontsource-variable/dm-sans": "^6.0.1",
+    "@fontsource/anton": "^6.0.1",
+    "astro": "^7.5.4",
+    "canonicalize": "^5.1.0",
+    "firebase": "^13.5.1",
+    "idb": "^8.0.4",
+    "jose": "^6.3.1",
+    "jsqr": "^1.4.0",
+    "preact": "^11.3.0",
+    "qrcode": "^1.5.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.177.0"
+  }
+}

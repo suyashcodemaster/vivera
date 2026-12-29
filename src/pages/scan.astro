@@ -1,0 +1,27 @@
+---
+import Shell from '../layouts/Shell.astro';
+import '../styles/scan.css';
+---
+
+<Shell
+  title="Gate Scanner · Vivera"
+  theme="ink"
+  taskTitle="Gate Scanner"
+  exitHref="/"
+  exitLabel="Exit"
+  hideDemoRibbon={true}
+>
+  <div class="scan-wrap">
+    <h1 class="sr-only">Vivera gate pass scanner</h1>
+    <div id="scan-root">
+      <div class="skeleton" aria-busy="true" style="min-height:360px"></div>
+    </div>
+  </div>
+
+  <script>
+    import { h, render } from 'preact';
+    import { Scanner } from '../islands/Scanner.tsx';
+    const root = document.getElementById('scan-root');
+    if (root) render(h(Scanner, null), root);
+  </script>
+</Shell>

@@ -1,0 +1,28 @@
+---
+import Shell from '../layouts/Shell.astro';
+import '../styles/booking.css';
+---
+
+<Shell
+  title="Checkout · Vivera"
+  theme="paper"
+  taskTitle="Checkout · Test Mode"
+  exitHref="/seats"
+  exitLabel="Back to seats"
+>
+  <section class="container task-main">
+    <div class="receipt-shell">
+      <h1 class="sr-only">Complete your Vivera test payment</h1>
+      <div id="checkout-root">
+        <div class="skeleton" aria-busy="true" style="min-height:380px"></div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import { h, render } from 'preact';
+    import { Checkout } from '../islands/Checkout.tsx';
+    const root = document.getElementById('checkout-root');
+    if (root) render(h(Checkout, null), root);
+  </script>
+</Shell>

@@ -1,0 +1,30 @@
+---
+import Shell from '../layouts/Shell.astro';
+import '../styles/booking.css';
+---
+
+<Shell title="Sign in · Vivera" theme="paper">
+  <section class="container task-main">
+    <div class="login-shell stack-4">
+      <div>
+        <span class="meta-label">Verified account</span>
+        <h1 style="font-family:var(--font-display);font-size:clamp(2.25rem,6vw,3.5rem);margin:4px 0 0;line-height:0.95;text-transform:uppercase">
+          Sign in
+        </h1>
+        <p class="muted" style="margin:8px 0 0">
+          One verified account can hold a seat, join the waitlist, or own one pass.
+        </p>
+      </div>
+      <div id="login-root">
+        <div class="skeleton" aria-busy="true" style="min-height:260px"></div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import { h, render } from 'preact';
+    import { Login } from '../islands/Login.tsx';
+    const root = document.getElementById('login-root');
+    if (root) render(h(Login, null), root);
+  </script>
+</Shell>
