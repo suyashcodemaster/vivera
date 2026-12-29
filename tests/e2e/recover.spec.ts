@@ -5,6 +5,43 @@ test.describe('payment failure, retry, and pass generation', () => {
     await request.post('/__local/reset');
   });
 
+  test('a live confirmation followed by a late payment reply opens the pass once', async ({
+    page,
+  }) => {
+    await page.goto('/login?next=/seats');
+    await page.getByRole('button', { name: /VIT Student A/ }).click();
+    await page.getByRole('button', { name: /Suggest best/ }).click();
+    await page.getByRole('button', { name: /Hold E05 for 5 min/ }).click();
+    await page.getByRole('button', { name: /Pay ₹199/ }).click();
+
+    // Delay the first pass document so both paths run in the checkout document.
+    const requested = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let navigations = 0;
+    await page.route(
+      (url) => url.pathname === '/ticket',
+      async (route) => {
+        navigations++;
+        requested.resolve();
+        await release.promise;
+        await route.continue();
+      },
+    );
+    await page.route('**/api/verify', async (route) => {
+      const response = await route.fetch();
+      // Returning to the tab refreshes /me even if the WebSocket is still connecting.
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await requested.promise;
+      await route.fulfill({ response });
+    });
+    const verification = page.waitForResponse('**/api/verify');
+    await page.getByRole('button', { name: /Simulate captured/ }).click();
+    await (await verification).finished();
+    release.resolve();
+    await expect(page.locator('.pass-seat')).toHaveText('E05');
+    expect(navigations).toBe(1);
+  });
+
   test('fails once, retries same order, issues ticket QR pass', async ({ page }) => {
     await page.goto('/login?next=/seats');
     await page.getByRole('button', { name: /VIT Student A/i }).click();

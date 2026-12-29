@@ -45,7 +45,16 @@ export function Checkout() {
   const activeClaim = useRef<string | null>(null);
   const requestNumber = useRef(0);
   const orderLoading = useRef<string | null>(null);
+  const openingPass = useRef(false);
   const [pendingChecks, setPendingChecks] = useState(0);
+
+  // A webhook or live refresh can confirm the same order before /verify returns.
+  // Starting a second navigation aborts the first one on a slow connection.
+  function openPass() {
+    if (openingPass.current) return;
+    openingPass.current = true;
+    location.replace('/ticket');
+  }
 
   async function loadMe(): Promise<MeDto | null> {
     const request = ++requestNumber.current;
@@ -161,7 +170,7 @@ export function Checkout() {
       void ensureOrder(claim.id);
       if (!localMode) void loadRazorpayScript().catch(() => {});
     }
-    if (claim?.state === 'CONFIRMED' && me?.ticketRef) location.replace('/ticket');
+    if (claim?.state === 'CONFIRMED' && me?.ticketRef) openPass();
   }, [me?.claim?.id, me?.claim?.state, me?.ticketRef]);
 
   useEffect(() => {
@@ -198,7 +207,7 @@ export function Checkout() {
         idempotencyKey: newIdempotencyKey(),
       });
       if (res.data.status === 'CONFIRMED') {
-        window.location.assign('/ticket');
+        openPass();
         return;
       }
       await loadMe();
@@ -363,6 +372,7 @@ export function Checkout() {
   }
 
   const canPay =
+    !openingPass.current &&
     claim?.state === 'HELD' &&
     remainingMs > 1000 &&
     order?.claimId === claim.id &&
