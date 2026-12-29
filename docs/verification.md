@@ -1,6 +1,6 @@
 # Release verification
 
-Application commit [22a8d32](https://github.com/suyashcodemaster/vivera/commit/22a8d32ae8163b9b471f7319b94aebc9cc0726a3) completed the 29–30 December 2026 release checks. The local environment was Windows with Node 24.19.0, Playwright Chromium, Wrangler 4.177.0 and Vitest 4.1.0.
+Application commit [e04eddb](https://github.com/suyashcodemaster/vivera/commit/e04eddbeb75aba6be5d1f34e7bbb463e0e8d6d3a) completed the 29–30 December 2026 release checks. The local environment was Windows with Node 24.19.0, Playwright Chromium, Wrangler 4.177.0 and Vitest 4.1.0.
 
 ## Automated checks
 
@@ -19,13 +19,13 @@ The load test ran locally. It found 100 seeded seats and zero foreign-key violat
 
 Browser coverage includes zero-JavaScript rendering, narrow layouts, reduced motion, a pausable marquee, stable seat targets during pointer motion, calendar and gate links, slow and failed availability reads, login with a selected seat, the two-buyer race, duplicate-proof order retries, a failed and retried checkout, QR issue, repeat-scan blocking and staff authorization. Payment and identity flows in this suite use local fixtures.
 
-The Linux run for `609233b` caught a checkout navigation race. Both a live account update and the verification response could navigate to the pass. Build `22a8d32` uses a single redirect. The regression test delays verification until the first navigation is underway and asserts one pass document request. The three checkout and gate scenarios passed twice in isolation and again in the full suite.
+The Linux run for `609233b` caught a checkout navigation race. Both a live account update and the verification response could navigate to the pass. Build `e04eddb` uses a single redirect. The regression test delays verification until the first navigation is underway and asserts one pass document request. The test now controls the WebSocket message directly to avoid browser evaluation during navigation. The delayed-reply case passed five consecutive runs and the full suite.
 
 ## Compressed entry sizes in bytes
 
 | Page | HTML | CSS | JS | Total |
 | --- | ---: | ---: | ---: | ---: |
-| `/` | 5,640 | 6,837 | 814 | 13,291 |
+| `/` | 5,645 | 6,837 | 814 | 13,296 |
 | `/night` | 2,327 | 4,934 | 280 | 7,541 |
 | `/entry` | 2,317 | 4,934 | 280 | 7,531 |
 | `/help` | 2,833 | 4,934 | 280 | 8,047 |
@@ -42,11 +42,11 @@ These are the HTML and directly linked first-party styles and scripts in `bundle
 
 The first mobile audit picked the 227,502-byte desktop image on a 412-pixel screen. The deployed picture now explicitly selects the 79,044-byte asset on screens up to 540 CSS pixels wide, saving 148,458 bytes per cold image request. The public browser test checks the actual network requests at 320, 390 and 412 CSS pixels, including a 1.75 device pixel ratio at 412. The test also checks the accessible names for both seat links.
 
-Three Lighthouse 13.9.1 mobile lab runs of the deployed homepage on `2cf2f8a` scored 97, 100 and 100 for performance. Accessibility, best practices and SEO scored 100 in each run. Median largest contentful paint was 1.43 seconds with zero layout shift. Median transfer was 156,012 bytes. The subsequent checkout fix left homepage assets unchanged.
+Three Lighthouse 13.9.1 mobile lab runs of the deployed homepage on `2cf2f8a` scored 97, 100 and 100 for performance. Accessibility, best practices and SEO scored 100 in each run. Median largest contentful paint was 1.43 seconds with zero layout shift. Median transfer was 156,012 bytes. The subsequent changes fixed checkout navigation and the homepage canonical URL. All 333 internal references across 11 built pages resolved and the homepage CSS, JS and artwork were unchanged.
 
 ## Live verification
 
-- [Cloudflare Pages](https://vivera.pages.dev) serves production deployment `b4a2477b`. The Worker version is `a36d95b3-287f-47ae-bcfb-15ccec67b3f2`. Both health checks returned build `22a8d32` and Test Mode. The deployment-specific preview host returned HTTP 403 for the booking API.
+- [Cloudflare Pages](https://vivera.pages.dev) serves production deployment `07952020`. The Worker version is `8090d430-43ed-462d-8458-6f98955cd4ba`. Both health checks returned build `e04eddb` and Test Mode. The deployment-specific preview host returned HTTP 403 for the booking API.
 - The HTTPS checks cover health, availability, JSON 404, blocked local endpoints, unauthorized personal and organizer endpoints, security headers, production login and checkout bundles, calendar and homepage links.
 - Desktop and narrow-screen checks on the public hostname showed live availability with 100 free, zero held and zero booked. The F04 preview showed Gate 2 and continued to sign-in without creating a hold. Google sign-in reached the Google identifier page. No account was selected.
 - When reserving the hostname, Wrangler delegated a Pages command to Workers and published a local frontend for about a minute. The production Worker had no local fixture handlers. The prior version was restored and all 11 previous smoke checks passed. The local build is now isolated and both releases check their assets. During the final rollout one Worker check briefly saw an old sign-in asset and the Pages hostname initially timed out. Both hosts subsequently passed all 14 checks.

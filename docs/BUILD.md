@@ -2,7 +2,7 @@
 
 ## Current release
 
-- [Public website](https://vivera.pages.dev) and [source](https://github.com/suyashcodemaster/vivera) on main. Application build `22a8d32` was based on `b00bf27`. Pages production deployment `b4a2477b` fronts Worker `a36d95b3-287f-47ae-bcfb-15ccec67b3f2`.
+- [Public website](https://vivera.pages.dev) and [source](https://github.com/suyashcodemaster/vivera) on main. Application build `e04eddb` was based on `b00bf27`. Pages production deployment `07952020` fronts Worker `8090d430-43ed-462d-8458-6f98955cd4ba`.
 - The last checkout change shares a single pass redirect between Razorpay verification and live account confirmation. The regression test in `tests/e2e/recover.spec.ts` holds the pass document open until both events arrive.
 - The original Worker still owns the single SQLite Durable Object `vivera-v1`, payment webhook, secrets, and QR signing key. No data migration. Keep both authorized hosts in Firebase. The public host is explicitly allowed in the Worker and Pages forwards only `/api/*` to service `BOOKING`. Sessions are per hostname.
 - Sales remain in `PREVIEW` by organizer choice. There were 100 free, zero held and zero confirmed seats at verification. Leave sales, doors, staff roles and offline custody under organizer control. Use only Razorpay Test Mode.
