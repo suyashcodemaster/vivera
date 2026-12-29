@@ -17,6 +17,25 @@ function check(cond, msg) {
   if (!cond) failures.push(msg);
 }
 
+check(report.local === false, 'Local build cannot be released');
+const astroAssets = path.join(DIST, '_astro');
+for (const name of fs.readdirSync(astroAssets)) {
+  if (!name.endsWith('.js')) continue;
+  const code = fs.readFileSync(path.join(astroAssets, name), 'utf8');
+  for (const fixture of [
+    '/__local/pay',
+    '/__local/login',
+    'VIT Student A',
+    'Simulate captured',
+    'Local test payment fixture',
+  ]) {
+    check(
+      !code.includes(fixture),
+      'Local test content in production asset ' + name + ': ' + fixture,
+    );
+  }
+}
+
 const home = report.routes['index.html'];
 const seats = report.routes['seats.html'];
 
@@ -26,6 +45,14 @@ check(Boolean(seats), 'Missing seats.html in bundle report');
 if (home) {
   const maxHomeTotal = 110 * 1024;
   const maxHomeJs = 8 * 1024;
+  const media = fs.readdirSync(astroAssets).filter((f) => /^vocalist-.*\.webp$/.test(f));
+  check(media.length === 2, 'Expected a responsive pair of poster images');
+  for (const f of media) {
+    const bytes = fs.statSync(path.join(astroAssets, f)).size;
+    const max = f.startsWith('vocalist-640.') ? 90 * 1024 : 240 * 1024;
+    check(bytes <= max, 'Poster ' + f + ' exceeds ' + max + ' bytes');
+    console.log('[budget] ' + f + ' ' + bytes + 'B');
+  }
   console.log(
     `[budget] / total=${home.totalFirstPartyGz}B (limit ${maxHomeTotal}B), js=${home.jsGz}B (limit ${maxHomeJs}B)`,
   );
@@ -79,6 +106,7 @@ function scanDirForTestsImport(dir) {
 }
 
 scanDirForTestsImport(path.join(ROOT, 'worker'));
+scanDirForTestsImport(path.join(ROOT, 'hosting', 'functions'));
 scanDirForTestsImport(path.join(ROOT, 'src'));
 
 if (failures.length > 0) {

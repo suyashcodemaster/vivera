@@ -81,7 +81,7 @@ function generateLocalWranglerConfig() {
     main: 'tests/local/entry.ts',
     compatibility_date: '2026-07-10',
     assets: {
-      directory: './dist',
+      directory: './dist-local',
       run_worker_first: ['/api/*', '/__local/*'],
       not_found_handling: '404-page',
     },

@@ -18,11 +18,14 @@ function getFirebaseConfig(): FirebaseConfig | null {
 }
 
 export function isLocalFixtureMode(): boolean {
-  return import.meta.env.PUBLIC_VIVERA_LOCAL === 'true';
+  return (
+    import.meta.env.PUBLIC_VIVERA_LOCAL === 'true' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+  );
 }
 
 export function hasFirebaseConfig(): boolean {
-  return getFirebaseConfig() !== null;
+  return !isLocalFixtureMode() && getFirebaseConfig() !== null;
 }
 
 interface FirebaseAuthContext {
@@ -156,6 +159,7 @@ export async function refreshFirebaseSession(): Promise<boolean> {
   const cfg = getFirebaseConfig();
   if (!cfg) return false;
   const { auth, authMod } = await getFirebaseAuth();
+  await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) return false;
   await authMod.reload(user);
@@ -166,18 +170,12 @@ export async function refreshFirebaseSession(): Promise<boolean> {
 }
 
 export async function signOutCompletely(): Promise<void> {
-  try {
-    await apiFetch('/api/session', { method: 'DELETE', skipAuthRetry: true });
-  } catch {
-    // Continue clearing client state
+  // Clear persistent Firebase state before removing the server session. Never
+  // claim a successful logout if the host-only cookie couldn't be cleared.
+  if (hasFirebaseConfig()) {
+    const { auth, authMod } = await getFirebaseAuth();
+    await authMod.signOut(auth);
   }
-  if (!isLocalFixtureMode() && hasFirebaseConfig()) {
-    try {
-      const { auth, authMod } = await getFirebaseAuth();
-      await authMod.signOut(auth);
-    } catch {
-      // Ignore
-    }
-  }
+  await apiFetch('/api/session', { method: 'DELETE', skipAuthRetry: true });
   broadcastAuthLogout();
 }

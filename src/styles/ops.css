@@ -6,8 +6,10 @@
 .ops-totals {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 2px solid var(--ink);
-  background: #ffffff;
+  border: 1px solid var(--rule-light);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--white);
 }
 
 @media (min-width: 640px) {
@@ -53,7 +55,7 @@
 
 .ops-tab {
   min-height: 44px;
-  padding: 10px 16px;
+  padding: 10px 14px;
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -64,8 +66,8 @@
 }
 
 .ops-tab[aria-selected='true'] {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--blue);
+  color: var(--white);
 }
 
 .ops-toolbar {
@@ -76,6 +78,8 @@
 }
 
 .ops-table-wrap {
+  min-width: 0;
+  border-radius: 8px;
   overflow-x: auto;
   border: 1px solid var(--ink);
   background: #ffffff;
@@ -135,4 +139,103 @@
 .ops-section-title {
   margin: 0;
   font-size: 1.125rem;
+}
+
+.activity {
+  display: grid;
+  gap: 22px;
+  color: white;
+  background: var(--blue);
+  border-radius: 16px;
+  padding: clamp(18px, 3vw, 40px);
+}
+.activity-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.activity-head h2 {
+  font: 400 2rem/1.1 var(--font-display);
+  text-transform: uppercase;
+  margin: 0 0 6px;
+}
+.activity-head span,
+.activity-feed {
+  font-size: 0.9rem;
+  color: #e5eaff;
+}
+.activity-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px;
+}
+.activity-bars strong {
+  float: right;
+}
+.activity-bars progress {
+  width: 100%;
+  display: block;
+  appearance: none;
+  border: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #0d206d;
+  height: 12px;
+  margin-top: 10px;
+}
+.activity-bars progress::-webkit-progress-bar {
+  background: #0d206d;
+}
+.activity-bars progress::-webkit-progress-value {
+  background: var(--gold);
+  transition: width 0.4s;
+}
+.activity-bars progress::-moz-progress-bar {
+  background: var(--gold);
+}
+.activity-feed {
+  display: flex;
+  gap: 8px 24px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule-dark);
+}
+.activity button:focus-visible {
+  outline-color: var(--gold);
+}
+.ops-tabs {
+  border-bottom-color: var(--blue);
+}
+.ops-tab {
+  border-radius: 8px 8px 0 0;
+}
+.ops-tab:hover {
+  box-shadow: inset 0 -3px var(--orange);
+}
+.ops-stat-val {
+  color: var(--blue);
+  overflow-wrap: anywhere;
+}
+.ops-table tbody tr:hover {
+  background: #edf2ff;
+}
+@media (max-width: 640px) {
+  .activity-bars {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .ops-tab {
+    padding: 8px;
+  }
+  .ops-stat {
+    padding: 12px;
+  }
+  .ops-stat-val {
+    font-size: 1.45rem;
+  }
+  .ops-toolbar .field {
+    width: 100%;
+  }
 }

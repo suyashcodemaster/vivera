@@ -91,3 +91,21 @@
   display: grid;
   gap: var(--space-3);
 }
+
+.scan-result-panel {
+  border-radius: 16px;
+}
+.scan-controls .btn {
+  min-height: 54px;
+}
+.scan-wrap video {
+  border-radius: 14px;
+}
+.scan-wrap .badge {
+  white-space: normal;
+}
+@media (max-width: 380px) {
+  .scan-controls {
+    grid-template-columns: 1fr;
+  }
+}

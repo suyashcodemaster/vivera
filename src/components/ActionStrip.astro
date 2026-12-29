@@ -1,4 +1,5 @@
 ---
+import { EVENT } from '../event.ts';
 interface Props {
   label?: string;
   meta?: string;
@@ -7,8 +8,8 @@ interface Props {
 }
 
 const {
-  label = '100 seats · ₹199',
-  meta = 'Test Mode · 20 Feb 2027',
+  label = `Vivera · ${EVENT.priceDisplay}`,
+  meta = EVENT.shortDate,
   href = '/seats',
   cta = 'Choose seat',
 } = Astro.props;

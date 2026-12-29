@@ -1,75 +1,139 @@
 ---
-import ActionStrip from '../components/ActionStrip.astro';
-import SeatPrint from '../components/SeatPrint.astro';
-import { EVENT } from '../event.ts';
 import Shell from '../layouts/Shell.astro';
-import '../styles/poster.css';
+import PosterArt from '../components/PosterArt.astro';
+import BrandTitle from '../components/BrandTitle.astro';
+import ShowBoard from '../components/ShowBoard.astro';
+import SeatPrint from '../components/SeatPrint.astro';
+import Icon from '../components/Icon.astro';
+import { EVENT } from '../event.ts';
+import '../styles/home.css';
+const tape = ['Live in concert', '100 seats', 'One night', 'VIT Vellore', '20 Feb 2027'];
 ---
 
-<Shell title="Vivera · 100 seats, one night" theme="ink" stickyStrip={true}>
-  <section class="poster-section">
-    <div class="container">
-      <div class="grid-12">
-        <div class="poster-left poster-flourish">
-          <p class="poster-kicker">One night · VIT Vellore · Demo</p>
-          <h1 class="poster-title">VIVERA</h1>
-          <div class="poster-meta">
-            <p class="tabular">
-              <strong>{EVENT.dateDisplay}</strong> · Doors {EVENT.doorsDisplay}
-            </p>
-            <p class="poster-sub">{EVENT.venue}</p>
-            <p class="poster-sub tabular">100 numbered seats · {EVENT.priceDisplay}</p>
-          </div>
-          <div class="poster-cta-row">
-            <a class="btn btn-primary" href="/seats">
-              Choose your seat · ₹199
-            </a>
-            <a class="btn btn-secondary" href="/night">
-              The night
-            </a>
-          </div>
+<Shell title="Vivera · Live at VIT Vellore">
+  <section class="concert">
+    <div class="container concert-inner">
+      <div class="headline">
+        <p class="eyebrow">
+          <span class="equalizer" aria-hidden="true">
+            {[10, 21, 14, 25, 17, 9].map((h) => (
+              <i style={`height:${h}px`} />
+            ))}
+          </span>{' '}
+          Live in concert <span class="slash">/</span> VIT Vellore
+        </p>
+        <BrandTitle />
+        <div class="show-facts">
+          <time datetime={EVENT.doors}>
+            <Icon name="calendar" size={23} /> Sat, 20 Feb 2027
+          </time>
+          <span>
+            <Icon name="clock" size={23} /> Doors at 5:30 PM
+          </span>
+          <span>
+            <Icon name="pin" size={23} /> Main Auditorium, VIT Vellore
+          </span>
         </div>
-        <div class="poster-right poster-flourish">
-          <SeatPrint variant="poster" />
+        <div class="poster-actions">
+          <a class="btn btn-primary" href="/seats">
+            Choose your seat <span>·</span> {EVENT.priceDisplay}
+            <Icon name="arrow" size={23} />
+          </a>
+          <a class="underlink" href="#show">
+            Show guide <Icon name="down" size={18} />
+          </a>
         </div>
       </div>
+      <PosterArt />
+      <a class="show-stamp" href="/seats" aria-label="100 numbered seats. Open seat map">
+        <svg viewBox="0 0 124 124" aria-hidden="true">
+          <path id="seal" d="M62 62m-47 0a47 47 0 1 1 94 0a47 47 0 1 1-94 0" fill="none" />
+          <text>
+            <textPath href="#seal" textLength="294">
+              ONE NIGHT ✦ ONE STAGE ✦ ONE HUNDRED SEATS ✦{' '}
+            </textPath>
+          </text>
+        </svg>
+        <strong>100</strong>
+        <span>Seats</span>
+      </a>
     </div>
   </section>
-
-  <section class="poster-facts" aria-label="Event essentials">
-    <div class="container">
-      <dl class="grid-12" style="margin:0">
-        <div class="poster-fact-item">
-          <dt>Hold rule</dt>
-          <dd>Exactly 300 seconds once you press Hold.</dd>
+  <div class="tape">
+    <div class="tape-track" aria-hidden="true">
+      {Array.from({ length: 4 }, () => (
+        <div>
+          {tape.map((label) => (
+            <>
+              <span>{label}</span>
+              <Icon name="spark" size={28} />
+            </>
+          ))}
         </div>
-        <div class="poster-fact-item">
-          <dt>Waitlist</dt>
-          <dd>Free FIFO queue if all seats are held.</dd>
+      ))}
+    </div>
+    <button type="button" class="tape-control" aria-label="Pause scrolling banner" hidden>
+      <span></span>
+    </button>
+  </div>
+  <ShowBoard />
+  <section class="room-feature">
+    <div class="container room-inner">
+      <div>
+        <p class="eyebrow">
+          <Icon name="spark" /> Main Auditorium
+        </p>
+        <h2>
+          Ten rows.
+          <br />
+          Two gates.
+        </h2>
+        <p>
+          Pick a spot near the stage or settle in at the back. Every seat is numbered, and every
+          pass has its own print. Find your row before you leave.
+        </p>
+        <div class="row-wrap">
+          <a class="btn" href="/entry">
+            Find my gate <Icon name="arrow" />
+          </a>
+          <a class="underlink" href="/ticket">
+            My pass <Icon name="pass" />
+          </a>
         </div>
-        <div class="poster-fact-item">
-          <dt>Gates</dt>
-          <dd>Gate 1 for rows A–E. Gate 2 for F–J.</dd>
-        </div>
-        <div class="poster-fact-item">
-          <dt>Payments</dt>
-          <dd>Razorpay Test Mode only. No real charge.</dd>
-        </div>
-      </dl>
+      </div>
+      <a class="print-ticket" href="/seats" aria-label="See all 100 numbered seats">
+        <span>
+          VIVERA <span>20.02.27</span>
+        </span>
+        <SeatPrint />
+        <span>
+          Seat map <Icon name="diagonal" size={32} />
+        </span>
+      </a>
     </div>
   </section>
-
-  <ActionStrip slot="after-footer" />
-
+  <section class="container encore">
+    <div>
+      <p class="eyebrow">
+        <Icon name="spark" /> Before you go
+      </p>
+      <h2>Good to know</h2>
+    </div>
+    <div>
+      {[
+        ['Who can book?', 'eligibility'],
+        ['What if the room fills up?', 'queue'],
+        ['Did my payment go through?', 'payment'],
+        ['What do I need at the gate?', 'gate'],
+      ].map(([text, hash]) => (
+        <a href={`/help#${hash}`}>
+          {text}
+          <Icon name="diagonal" />
+        </a>
+      ))}
+    </div>
+  </section>
   <script>
-    try {
-      const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-      if (!conn?.saveData && !sessionStorage.getItem('vivera:flourish')) {
-        document.documentElement.setAttribute('data-flourish', 'play');
-        sessionStorage.setItem('vivera:flourish', '1');
-      }
-    } catch {
-      // ignore
-    }
+    import '../client/poster.ts';
   </script>
 </Shell>

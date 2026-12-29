@@ -13,8 +13,11 @@ test.describe('public pages & responsive poster', () => {
     expect(res?.status()).toBe(200);
     await expect(page.getByRole('heading', { name: 'VIVERA' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Choose your seat/i }).first()).toBeVisible();
-    await expect(page.locator('.demo-ribbon')).toBeVisible();
-    await expect(page.locator('.demo-ribbon')).toContainText(/Student project · Demo event/i);
+    await expect(page.getByText(/Sat, 20 Feb 2027/)).toBeVisible();
+    await expect(page.getByText(/Main Auditorium, VIT Vellore/)).toBeVisible();
+    await expect(page.locator('.show-tile')).toHaveCount(4);
+    await expect(page.locator('body')).not.toContainText(/demo event|student project|300 seconds/i);
+    await expect(page.locator('.site-footer')).toContainText('Razorpay Test Mode');
     await jsOff.close();
 
     for (const width of [320, 390, 768, 1440]) {

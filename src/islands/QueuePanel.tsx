@@ -61,7 +61,7 @@ export function QueuePanel({
 
     return (
       <div class="stack-3" role="status" aria-live="polite">
-        <span class="badge badge-warn">In waitlist</span>
+        <span class="badge badge-warn">On the waitlist</span>
         <div class="selected-readout tabular">#{position ?? '—'}</div>
         <p style="margin:0;font-size:0.875rem" class="muted">
           {connected ? 'Queue position' : 'Position last checked'} · Released seats are assigned in
@@ -96,10 +96,11 @@ export function QueuePanel({
         idempotencyKey: key,
       });
       clearStableKey('join-queue');
-      setMsg('You are in the waitlist.');
+      setMsg('You’re on the waitlist.');
       onRefresh();
     } catch (e) {
-      clearStableKey('join-queue');
+      if (e instanceof ApiClientError && e.status >= 400 && e.status < 500)
+        clearStableKey('join-queue');
       setErr(errorMessage(e, 'Could not join waitlist.'));
     } finally {
       setBusy(false);
@@ -110,9 +111,8 @@ export function QueuePanel({
     <div class="stack-3" style="border-top:1px solid var(--rule-light);padding-top:16px">
       <h3 style="margin:0;font-size:1rem">Next available waitlist</h3>
       <p class="muted" style="margin:0;font-size:0.875rem">
-        Every seat is held or booked right now. Join the free FIFO queue to be assigned the next
-        released seat automatically. Its 5-minute timer starts as soon as it is allocated, even if
-        your tab is closed.
+        There are no free seats right now. Join for free and we’ll assign the next seat to the first
+        person in line.
       </p>
       {err && <div class="notice notice-bad">{err}</div>}
       {msg && <div class="notice notice-ok">{msg}</div>}
@@ -134,8 +134,8 @@ export function QueuePanel({
               style="margin-top:4px;min-width:18px;min-height:18px"
             />
             <span>
-              I accept any released seat automatically and understand my 300-second hold starts at
-              allocation.
+              I’ll take any seat. My five minutes to pay start when I get a seat, even if I close
+              this page.
             </span>
           </label>
           <button

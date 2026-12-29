@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ApiClientError, apiFetch, errorMessage, redirectIfUnauthorized } from '../client/api.ts';
+import {
+  ApiClientError,
+  apiFetch,
+  errorMessage,
+  redirectIfUnauthorized,
+  subscribeAuthLogout,
+} from '../client/api.ts';
 import { signOutCompletely } from '../client/identity.ts';
 import { exportTicketPng, renderQrToCanvas } from '../client/pass-export.ts';
 import type { MeDto, TicketDto } from '../shared/contract.ts';
@@ -13,6 +19,8 @@ export function Pass() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  useEffect(() => subscribeAuthLogout(() => location.replace('/')), []);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -66,16 +74,31 @@ export function Pass() {
   }
 
   async function onSignOut() {
-    await signOutCompletely();
-    window.location.assign('/');
+    try {
+      await signOutCompletely();
+      window.location.replace('/');
+    } catch {
+      setLogoutError('We couldn’t sign you out. Check your connection and try again.');
+    }
   }
 
   if (loading) return <div class="skeleton" aria-busy="true" style="min-height:360px" />;
 
+  if (!ticket && error)
+    return (
+      <div class="notice notice-bad" role="alert">
+        {error} <a href="/ticket">Try again</a>
+      </div>
+    );
   if (!ticket) {
     return (
       <div class="card card-strong stack-4">
-        <span class="meta-label">No confirmed pass yet</span>
+        {logoutError && (
+          <div class="notice notice-bad" role="alert">
+            {logoutError}
+          </div>
+        )}
+        <span class="meta-label">My booking</span>
         <h2 style="margin:0">
           {me?.claim?.state === 'HELD' || me?.claim?.state === 'CHECKING'
             ? 'Finish checkout to issue your pass'
@@ -84,7 +107,7 @@ export function Pass() {
         <p class="muted" style="margin:0">
           {me?.recovery
             ? me.recovery.message
-            : 'Pick a seat on the live auditorium map to reserve your ₹199 Test Mode pass.'}
+            : 'Choose a seat to start booking. If you’ve already paid, check that you used the same email.'}
         </p>
         <div class="row-wrap">
           {me?.claim?.state === 'HELD' || me?.claim?.state === 'CHECKING' ? (
@@ -115,6 +138,11 @@ export function Pass() {
 
   return (
     <div class="stack-5">
+      {logoutError && (
+        <div class="notice notice-bad" role="alert">
+          {logoutError}
+        </div>
+      )}
       {error && (
         <div class="notice notice-bad" role="alert">
           {error}
@@ -128,7 +156,7 @@ export function Pass() {
         <div class="pass-top">
           <div class="stack-2">
             <div class="row-wrap">
-              <span class="badge badge-test">Test Mode</span>
+              <span class="badge badge-test">Vivera · Admit one</span>
               {ticket.revoked && <span class="badge badge-bad">Revoked</span>}
               {!ticket.revoked && ticket.review && <span class="badge badge-warn">Review</span>}
               {!ticket.revoked && !ticket.review && ticket.usedMs !== null && (
@@ -137,14 +165,14 @@ export function Pass() {
             </div>
             <div class="pass-seat">{ticket.seat}</div>
             <div style="font-size:1.375rem;font-weight:700">Gate {ticket.gate}</div>
-            <div class="muted" style="font-size:0.875rem;color:var(--muted-dark)">
+            <div style="font-size:0.875rem;color:var(--sky)">
               {EVENT.dateDisplay} · Doors {EVENT.doorsDisplay}
               <br />
               {EVENT.venue}
             </div>
           </div>
 
-          <div class="seat-print-frame" aria-label={seatIndexLabel(ticket.seatNumber)}>
+          <div class="seat-print-frame">
             <svg
               viewBox="0 0 1000 640"
               class="seat-print-svg"
@@ -194,7 +222,7 @@ export function Pass() {
                 <canvas ref={canvasRef} width={256} height={256} aria-label="Entry QR code" />
               </div>
               <p class="muted" style="margin:0;font-size:0.8125rem;max-width:44ch">
-                Private pass — treat this QR like a cash ticket. Save the PNG before leaving Wi-Fi.
+                Keep this QR private. Save the pass before you leave Wi-Fi.
               </p>
             </>
           ) : (
@@ -223,6 +251,9 @@ export function Pass() {
                 {saving ? 'Generating PNG…' : 'Save pass PNG'}
               </button>
             )}
+            <a class="btn btn-secondary" href={'/entry#gate-' + ticket.gate}>
+              Gate guide
+            </a>
             <button type="button" class="btn btn-secondary" onClick={() => window.print()}>
               Print pass
             </button>

@@ -3,6 +3,7 @@ import preact from '@astrojs/preact';
 
 export default defineConfig({
   output: 'static',
+  outDir: process.env.PUBLIC_VIVERA_LOCAL === 'true' ? './dist-local' : './dist',
   trailingSlash: 'never',
   build: {
     format: 'file',

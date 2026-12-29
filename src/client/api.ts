@@ -107,6 +107,7 @@ export async function apiFetch<T>(
   const doRequest = async (): Promise<Response> => {
     return fetch(path, {
       method,
+      signal: AbortSignal.timeout?.(isMutation ? 30_000 : 12_000),
       headers,
       body,
       credentials: 'same-origin',

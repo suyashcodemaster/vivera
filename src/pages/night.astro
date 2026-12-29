@@ -1,60 +1,44 @@
 ---
 import ActionStrip from '../components/ActionStrip.astro';
-import SeatPrint from '../components/SeatPrint.astro';
+import Icon from '../components/Icon.astro';
 import { EVENT } from '../event.ts';
 import Shell from '../layouts/Shell.astro';
 import '../styles/poster.css';
 
-const icsContent = [
-  'BEGIN:VCALENDAR',
-  'VERSION:2.0',
-  'PRODID:-//Vivera//Demo Event//EN',
-  'BEGIN:VEVENT',
-  `UID:${EVENT.slug}@vivera.demo`,
-  'DTSTAMP:20270101T000000Z',
-  'DTSTART:20270220T120000Z',
-  'DTEND:20270220T150000Z',
-  `SUMMARY:${EVENT.name} (Demo Event)`,
-  `LOCATION:${EVENT.venue}`,
-  `DESCRIPTION:${EVENT.disclaimer}. Doors 17:30 IST, headline 19:00 IST, close 20:30 IST.`,
-  'END:VEVENT',
-  'END:VCALENDAR',
-].join('\r\n');
-const icsHref = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsContent)}`;
+const ids = ['doors', 'opening', 'headline', 'close'];
 ---
 
 <Shell
   title="The night · Vivera"
-  description="Schedule for Vivera at VIT Vellore (demo). Doors 17:30 IST, support 18:30, headline set 19:00, close 20:30."
-  theme="paper"
-  stickyStrip={true}
+  description="Get set times, save the show to your calendar and find the right entrance at VIT Vellore."
+  stickyStrip
 >
-  <div class="macro-crop">
-    <SeatPrint variant="macro" />
-  </div>
-
-  <section class="page-hero">
+  <section class="page-hero guide-hero">
     <div class="container">
-      <p class="meta-label">Schedule · IST</p>
+      <p class="meta-label">{EVENT.dateDisplay} · IST</p>
       <h1 class="page-title">The night</h1>
       <p class="page-lead">
-        {EVENT.dateDisplay} at {EVENT.venue}. Illustrative timetable for this demo show.
+        Two sets, one stage. Join us at the Main Auditorium at VIT Vellore. Doors open an hour
+        before the first song.
       </p>
-      <div class="row-wrap" style="padding-top:20px">
+      <div class="row-wrap">
         <a class="btn btn-primary" href="/seats">
-          Choose your seat · ₹199
+          Choose your seat · {EVENT.priceDisplay} <Icon name="arrow" />
         </a>
-        <a class="btn btn-secondary" href={icsHref} download="vivera-demo.ics">
-          Download calendar (.ics)
+        <a class="btn btn-secondary" href="/vivera.ics" download="vivera.ics">
+          <Icon name="calendar" />
+          Add to calendar
         </a>
+      </div>
+      <div class="vinyl" aria-hidden="true">
+        <span>VIVERA</span>
       </div>
     </div>
   </section>
-
   <section class="container">
     <ol class="timeline">
-      {EVENT.schedule.map((slot) => (
-        <li class="timeline-row">
+      {EVENT.schedule.map((slot, i) => (
+        <li class="timeline-row" id={ids[i]}>
           <time class="timeline-time" datetime={slot.iso}>
             {slot.time}
           </time>
@@ -62,10 +46,19 @@ const icsHref = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsConten
             <h2 class="timeline-label">{slot.label}</h2>
             <p class="timeline-detail">{slot.detail}</p>
           </div>
+          {i === 0 && (
+            <a href="/entry" class="btn btn-secondary">
+              Find your gate
+            </a>
+          )}
+          {i === 3 && (
+            <a href="/help" class="btn btn-secondary">
+              Help desk
+            </a>
+          )}
         </li>
       ))}
     </ol>
   </section>
-
   <ActionStrip slot="after-footer" />
 </Shell>

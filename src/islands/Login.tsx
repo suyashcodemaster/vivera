@@ -42,7 +42,7 @@ export function Login() {
   const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   const nextPath = sanitizeNextPath(params?.get('next'), '/seats');
   const savedSeat = typeof window !== 'undefined' ? readSelectedSeat() : null;
-  const localMode = isLocalFixtureMode();
+  const localMode = import.meta.env.PUBLIC_VIVERA_LOCAL === 'true' && isLocalFixtureMode();
   const configured = hasFirebaseConfig();
 
   useEffect(() => {
@@ -156,12 +156,12 @@ export function Login() {
   }
 
   async function onSwitchAccount() {
-    setBusy(true);
-    await signOutCompletely();
-    setCurrent(null);
-    setNeedsVerify(false);
-    setNotice('Signed out. Choose another account.');
-    setBusy(false);
+    await runAuthAction(async () => {
+      await signOutCompletely();
+      setCurrent(null);
+      setNeedsVerify(false);
+      setNotice('Signed out. Choose another account.');
+    });
   }
 
   async function onLocalSignIn(uid: string) {
@@ -185,6 +185,11 @@ export function Login() {
     return (
       <div class="card card-strong stack-4">
         <span class="meta-label">Signed in</span>
+        {error && (
+          <div class="notice notice-bad" role="alert">
+            {error}
+          </div>
+        )}
         <div class="stack-2">
           <h2 style="margin:0;font-size:1.375rem">{current.name}</h2>
           <p class="muted" style="margin:0">
@@ -215,10 +220,10 @@ export function Login() {
 
   return (
     <div class="card card-strong stack-5">
-      {savedSeat && (
+      {savedSeat && nextPath === '/seats' && (
         <div class="notice">
-          Seat <strong>{savedSeat}</strong> is saved as your preference. Signing in does not hold it
-          automatically.
+          Seat <strong>{savedSeat}</strong> is saved as your preference. Confirm it on the seat map
+          to start checkout.
         </div>
       )}
 
@@ -265,13 +270,22 @@ export function Login() {
         <>
           {configured && (
             <button type="button" class="btn btn-primary" disabled={busy} onClick={onGoogle}>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M22.5 12.2c0-.8-.06-1.5-.19-2.2H12v4.26h5.9a5.1 5.1 0 0 1-2.2 3.35c-1 .68-2.25 1.05-3.7 1.05a6.67 6.67 0 1 1 0-13.33c1.6 0 3.02.55 4.15 1.62l3.12-3.12A10.44 10.44 0 0 0 12 1a11 11 0 1 0 0 22c6.3 0 10.5-4.43 10.5-10.8Z" />
+              </svg>{' '}
               Continue with Google
             </button>
           )}
 
           {!configured && !localMode && (
             <div class="notice notice-warn">
-              Sign-in preview mode: Firebase web configuration is not attached to this build yet.
+              Sign-in is temporarily unavailable. Please try again later.
             </div>
           )}
 
@@ -356,7 +370,7 @@ export function Login() {
             </div>
           )}
 
-          {localMode && (
+          {import.meta.env.PUBLIC_VIVERA_LOCAL === 'true' && localMode && (
             <div class="stack-3" style="border-top:1px solid var(--rule-light);padding-top:16px">
               <span class="meta-label">Local test harness sign-in (loopback only)</span>
               {LOCAL_ACCOUNTS.map((acct) => (

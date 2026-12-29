@@ -1,76 +1,70 @@
 ---
 import ActionStrip from '../components/ActionStrip.astro';
+import Icon from '../components/Icon.astro';
 import { EVENT } from '../event.ts';
+import { ROWS, seatToGate } from '../shared/seat.ts';
 import Shell from '../layouts/Shell.astro';
 import '../styles/poster.css';
 ---
 
 <Shell
   title="Getting in · Vivera"
-  description="Gate 1 for rows A–E, Gate 2 for rows F–J, saved pass instructions, and help desk information."
-  theme="paper"
-  stickyStrip={true}
+  description="Find your gate by seat row, save your pass and plan your arrival."
+  stickyStrip
 >
-  <section class="page-hero">
+  <section class="page-hero guide-hero entry-hero">
     <div class="container">
-      <p class="meta-label">Wayfinding & gates</p>
+      <p class="meta-label">
+        {EVENT.shortDate} · {EVENT.doorsDisplay}
+      </p>
       <h1 class="page-title">Getting in</h1>
       <p class="page-lead">
-        {EVENT.venue}. Doors open at {EVENT.doorsDisplay}. Check your seat row to pick the right
-        gate before you queue.
+        {EVENT.venue}. Pick the row printed on your pass to find your entrance.
       </p>
+      <div class="gate-rows" role="group" aria-label="Your seat row">
+        {ROWS.map((r, i) => (
+          <a href={`#gate-${seatToGate(i * 10 + 1)}`} aria-label={`Row ${r}`}>
+            {r}
+          </a>
+        ))}
+      </div>
+      <svg aria-hidden="true" class="gate-arrow" viewBox="0 0 240 220">
+        <path d="M8 117h141l-72 72 39 27 116-111L118 3 80 33l71 56H8z" fill="currentColor" />
+      </svg>
     </div>
   </section>
-
   <section class="container">
     <div class="gate-band">
-      <article class="gate-card">
-        <p class="gate-card-num">GATE 1</p>
-        <h2>Rows A–E · Seats 01 to 50</h2>
-        <p class="muted" style="margin:0">
-          Front half of the auditorium. A01–E10 enter here. Volunteers scan your pass once; wrong
-          gate scans leave your pass unused.
-        </p>
-      </article>
-      <article class="gate-card">
-        <p class="gate-card-num">GATE 2</p>
-        <h2>Rows F–J · Seats 51 to 100</h2>
-        <p class="muted" style="margin:0">
-          Rear half of the auditorium. F01–J10 enter here. Bring your saved high-contrast PNG for
-          fastest scanning.
-        </p>
-      </article>
+      {['A–E', 'F–J'].map((rows, i) => (
+        <article id={`gate-${i + 1}`} class="gate-card" tabindex="-1">
+          <p class="gate-card-num">GATE {i + 1}</p>
+          <h2>
+            Rows {rows} · {i === 0 ? 'Front half' : 'Rear half'}
+          </h2>
+          <p>
+            {i === 0 ? 'A01 to E10' : 'F01 to J10'} · Follow the Gate {i + 1} signs.
+          </p>
+          <Icon name="diagonal" size={50} />
+        </article>
+      ))}
     </div>
-
-    <div class="grid-12" style="padding:40px 0 64px">
-      <div class="stack-3" style="grid-column:1 / -1">
-        <h2 style="margin:0;font-size:1.5rem">Before leaving Wi-Fi</h2>
-        <p style="margin:0;max-width:65ch">
-          Open <a href="/ticket">My pass</a> and tap <strong>Save pass PNG</strong>. Turn up screen
-          brightness at the gate. Treat the QR code like a physical ticket — do not share
-          screenshots publicly.
+    <div class="entry-notes">
+      <div>
+        <h2>Before you leave</h2>
+        <p>
+          Open <a href="/ticket">My pass</a> and tap <strong>Save pass PNG</strong>. You can show
+          the image without Wi-Fi. Keep the QR code private and turn up your screen brightness at
+          the gate.
         </p>
       </div>
-      <div
-        class="stack-3"
-        style="grid-column:1 / -1;padding-top:24px;border-top:1px solid var(--rule-light)"
-      >
-        <h2 style="margin:0;font-size:1.5rem">Dead phone or camera issue?</h2>
-        <p style="margin:0;max-width:65ch">
-          Head to the organizer help desk beside Gate 1. Staff look up your booking reference and
-          verify your account and payment in person before using the exact same single-use admission
-          record. Payment screenshots alone are never accepted.
+      <div>
+        <h2>Need a hand?</h2>
+        <p>
+          Visit the help desk beside Gate 1 with your booking reference if your phone dies. Staff
+          can verify your booking there. Payment screenshots alone won’t get you in.
         </p>
       </div>
-      {EVENT.directionsUrl && (
-        <div style="grid-column:1 / -1;padding-top:16px">
-          <a class="btn btn-secondary" href={EVENT.directionsUrl} rel="noopener noreferrer">
-            Open verified directions
-          </a>
-        </div>
-      )}
     </div>
   </section>
-
   <ActionStrip slot="after-footer" />
 </Shell>

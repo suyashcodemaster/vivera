@@ -73,7 +73,17 @@ if (fs.existsSync(prodEnvPath)) {
     const v = trimmed.slice(eq + 1).trim();
     if (k.startsWith('PUBLIC_')) buildEnv[k] = v;
   }
-  if (!preview && buildEnv.PUBLIC_FIREBASE_PROJECT_ID !== secrets.FIREBASE_PROJECT_ID) {
+}
+if (!preview) {
+  for (const key of [
+    'PUBLIC_FIREBASE_API_KEY',
+    'PUBLIC_FIREBASE_PROJECT_ID',
+    'PUBLIC_FIREBASE_APP_ID',
+    'PUBLIC_FIREBASE_AUTH_DOMAIN',
+  ]) {
+    if (!buildEnv[key]?.trim()) throw new Error('Missing production sign-in configuration: ' + key);
+  }
+  if (buildEnv.PUBLIC_FIREBASE_PROJECT_ID !== secrets.FIREBASE_PROJECT_ID) {
     console.error(
       '[release] PUBLIC_FIREBASE_PROJECT_ID in .env.production.local does not match FIREBASE_PROJECT_ID in .secrets.local.json.',
     );
@@ -93,8 +103,16 @@ execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'assert-budget.mjs')]
 });
 
 const wranglerBin = path.join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
-const args = [wranglerBin, 'deploy'];
-if (!preview || (secrets.FIREBASE_PROJECT_ID && secrets.FIREBASE_API_KEY)) {
+const args = [
+  wranglerBin,
+  'deploy',
+  '--var',
+  'BUILD_ID:' + JSON.parse(fs.readFileSync(path.join(ROOT, 'bundle-report.json'), 'utf8')).buildId,
+];
+if (
+  !process.argv.includes('--preserve-secrets') &&
+  (!preview || (secrets.FIREBASE_PROJECT_ID && secrets.FIREBASE_API_KEY))
+) {
   args.push('--secrets-file', secretsPath);
 }
 execFileSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit' });

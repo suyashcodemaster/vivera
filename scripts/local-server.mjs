@@ -17,7 +17,7 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) {
 }
 
 const skipBuild = process.argv.includes('--no-build');
-if (!skipBuild) {
+if (!skipBuild || !fs.existsSync(path.join(ROOT, 'dist-local', 'index.html'))) {
   execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build.mjs'), '--local'], {
     cwd: ROOT,
     stdio: 'inherit',

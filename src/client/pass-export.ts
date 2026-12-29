@@ -36,20 +36,20 @@ export async function exportTicketPng(ticket: TicketDto): Promise<void> {
   ctx.fillRect(0, 0, width, height);
 
   // Dark poster top band
-  ctx.fillStyle = '#111412';
+  ctx.fillStyle = '#1D31A4';
   ctx.fillRect(0, 0, width, 460);
 
   // Accent bar
-  ctx.fillStyle = '#FF6238';
+  ctx.fillStyle = '#FFDA4A';
   ctx.fillRect(0, 460, width, 16);
 
   // Header metadata
   ctx.fillStyle = '#FFD589';
   ctx.font = '700 28px "DM Sans Variable", system-ui, sans-serif';
-  ctx.fillText('VIVERA · SAVED PASS · TEST MODE', 64, 86);
+  ctx.fillText('VIVERA · ADMIT ONE', 64, 86);
 
   // Seat hero
-  ctx.fillStyle = '#FF6238';
+  ctx.fillStyle = '#FFDA4A';
   ctx.font = '700 180px Anton, Impact, sans-serif';
   ctx.fillText(ticket.seat, 64, 275);
 
@@ -57,7 +57,7 @@ export async function exportTicketPng(ticket: TicketDto): Promise<void> {
   ctx.font = '700 54px "DM Sans Variable", system-ui, sans-serif';
   ctx.fillText(`GATE ${ticket.gate}`, 64, 355);
 
-  ctx.fillStyle = '#B8BEB8';
+  ctx.fillStyle = '#CBDCFF';
   ctx.font = '500 30px "DM Sans Variable", system-ui, sans-serif';
   ctx.fillText(`${EVENT.dateDisplay} · Doors ${EVENT.doorsDisplay}`, 64, 412);
 
@@ -66,7 +66,7 @@ export async function exportTicketPng(ticket: TicketDto): Promise<void> {
   ctx.font = '600 24px "DM Sans Variable", system-ui, sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText(seatIndexLabel(ticket.seatNumber), width - 64, 86);
-  ctx.fillText(EVENT.venue, width - 64, 412);
+  ctx.fillText(EVENT.venue, width - 64, 350);
   ctx.textAlign = 'left';
 
   // QR code (680x680 with >=4 module quiet zone, pure black on white)
@@ -88,7 +88,7 @@ export async function exportTicketPng(ticket: TicketDto): Promise<void> {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#515851';
   ctx.font = '700 24px "DM Sans Variable", system-ui, sans-serif';
-  ctx.fillText('DESK LOOKUP REFERENCE (NOT A BEARER CREDENTIAL)', width / 2, 1320);
+  ctx.fillText('BOOKING REFERENCE · FOR THE HELP DESK', width / 2, 1320);
 
   ctx.fillStyle = '#111412';
   ctx.font = '700 58px monospace';

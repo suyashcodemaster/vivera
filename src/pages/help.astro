@@ -15,8 +15,7 @@ import '../styles/poster.css';
       <p class="meta-label">Rules & answers</p>
       <h1 class="page-title">Help</h1>
       <p class="page-lead">
-        Plain-language policies for this demo show. Every booking runs in Razorpay Test Mode — no
-        real money is charged.
+        Browse the answers below or open <a href="/ticket">My pass</a> to check your booking.
       </p>
       <nav class="faq-jump" aria-label="Help topics">
         <a href="#eligibility">Eligibility</a>
@@ -34,12 +33,12 @@ import '../styles/poster.css';
       <summary>Who can book a seat?</summary>
       <div class="faq-body">
         <p>
-          One verified account (Google or verified email/password) can hold one seat, wait in the
-          queue, or own one ticket at a time. These states are mutually exclusive.
+          Sign in with Google or verify your email to book. Each account can have one seat or one
+          place on the waitlist at a time.
         </p>
         <p>
-          When the organizer enables the VIT-only setting, booking requires an exact verified
-          <code>@vitstudent.ac.in</code> address. Lookalikes and subdomains are rejected.
+          For student-only shows, use your verified <code>@vitstudent.ac.in</code> email. The seat
+          map shows any email requirement before you book.
         </p>
       </div>
     </details>
@@ -48,14 +47,13 @@ import '../styles/poster.css';
       <summary>How do holds and the waitlist work?</summary>
       <div class="faq-body">
         <p>
-          Pressing Hold reserves your chosen seat for exactly <strong>300 seconds</strong> (5
-          minutes) on the server clock. Maximum two holds per account inside any rolling 15-minute
-          window.
+          Choose a seat, then press <strong>Hold</strong> to save it for five minutes while you pay.
+          You can start up to two holds in 15 minutes.
         </p>
         <p>
-          If all 100 seats are held or booked, you can opt into the free FIFO waitlist. Released
-          seats go automatically to the earliest waiting account with a fresh 5-minute timer that
-          starts even if your tab is closed.
+          If there are no free seats and the waitlist is open, you can join for free. When a seat
+          opens, it goes to the first person in line. The five minutes start right away, even if you
+          close the page.
         </p>
       </div>
     </details>
@@ -64,13 +62,12 @@ import '../styles/poster.css';
       <summary>What happens if payment is slow or the tab closes?</summary>
       <div class="faq-body">
         <p>
-          Vivera uses Razorpay Test Mode with automatic capture. When your 5-minute hold expires
-          with an open order, your seat stays protected in a non-payable 90-second verification
-          window while server reconciliation checks the provider.
+          Payments use <strong>Razorpay Test Mode</strong>. No real money is charged. If the timer
+          runs out during payment, we check with Razorpay for up to 90 more seconds.
         </p>
         <p>
-          Never pay twice when you see “Checking your payment.” Refreshing or switching phones
-          resumes the exact same claim and order.
+          If you see “Checking your payment”, wait before trying again. Sign in on any device and
+          open <a href="/checkout">Checkout</a> to continue.
         </p>
       </div>
     </details>
@@ -79,13 +76,12 @@ import '../styles/poster.css';
       <summary>When is a payment refunded?</summary>
       <div class="faq-body">
         <p>
-          Verified captures that arrive without timely submission proof before the hold deadline, or
-          duplicate captures on an already confirmed claim, are automatically queued for a full
-          idempotent refund and never issue a second ticket.
+          We automatically request a refund for duplicate payments and any payment we cannot confirm
+          was submitted in time. Check progress in <a href="/ticket">My pass</a>.
         </p>
         <p>
-          A full refund on an issued ticket revokes its QR immediately. Refunds after entry or
-          during an offline scanner loan keep the seat blocked for supervisor review.
+          A full refund cancels the QR code. Visit the help desk beside Gate 1 if you need a booking
+          reviewed.
         </p>
       </div>
     </details>
@@ -94,9 +90,8 @@ import '../styles/poster.css';
       <summary>How does gate entry work?</summary>
       <div class="faq-body">
         <p>
-          Rows A–E enter at Gate 1; rows F–J enter at Gate 2. Each ticket is redeemed atomically
-          online so a copied QR can never increment admissions twice. Wrong-gate scans redirect you
-          without consuming the pass.
+          Rows A–E use Gate 1 and rows F–J use Gate 2. A pass works once. Scanning at the wrong gate
+          leaves it valid. <a href="/entry">Find your gate</a>.
         </p>
         <p>
           If your phone battery dies or camera fails, bring your booking details to the organizer
@@ -109,14 +104,10 @@ import '../styles/poster.css';
       <summary>What data is stored?</summary>
       <div class="faq-body">
         <p>
-          Vivera stores only your Firebase UID, verified email, display name, seat claim, order and
-          payment IDs, and scan audit trail. No card numbers, UPI PINs, bank credentials, or ID
-          photos are ever stored.
+          We keep your account ID, verified email, display name, booking and payment references, and
+          entry records. We never store card numbers, UPI PINs, bank credentials or ID photos.
         </p>
-        <p>
-          Admin ledger views mask email addresses by default and log an audit entry whenever a
-          single record detail is deliberately revealed.
-        </p>
+        <p>Organizers see masked email addresses. Opening a full record is logged.</p>
       </div>
     </details>
   </section>

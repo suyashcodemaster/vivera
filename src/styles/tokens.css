@@ -1,4 +1,4 @@
-/* Vivera Design Tokens — Section 03 */
+/* Vivera Design Tokens */
 @font-face {
   font-family: 'Anton';
   font-style: normal;
@@ -34,16 +34,21 @@
 }
 
 :root {
-  --ink: #111412;
-  --ink-soft: #1c211e;
-  --paper: #f6f1e5;
-  --paper-deep: #ebe3d0;
-  --orange: #ff6238;
+  --ink: #131833;
+  --blue: #1d31a4;
+  --blue-deep: #14257d;
+  --sky: #cbdcff;
+  --white: #fffdf6;
+  --snap: cubic-bezier(0.19, 1, 0.22, 1);
+  --ink-soft: #222b49;
+  --paper: #faf6e9;
+  --paper-deep: #ede9dc;
+  --orange: #ff633c;
   --orange-hover: #ff7752;
   --orange-on-paper: #973214;
-  --gold: #ffd589;
+  --gold: #ffda4a;
   --muted-dark: #b8beb8;
-  --muted-light: #515851;
+  --muted-light: #515569;
   --rule-dark: rgba(246, 241, 229, 0.2);
   --rule-light: rgba(17, 20, 18, 0.2);
 
@@ -66,11 +71,11 @@
   --space-8: 96px;
 
   --radius-control: 4px;
-  --max-width: 1280px;
+  --max-width: 1536px;
   --gutter: 12px;
   --margin-x: 16px;
 
-  --t-fast: 90ms;
+  --t-fast: 155ms;
 }
 
 @media (min-width: 640px) {
@@ -83,6 +88,6 @@
 @media (min-width: 1024px) {
   :root {
     --gutter: 24px;
-    --margin-x: 48px;
+    --margin-x: clamp(42px, 5.4vw, 86px);
   }
 }

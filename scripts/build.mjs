@@ -6,9 +6,8 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DIST = path.join(ROOT, 'dist');
-
 const localFlag = process.argv.includes('--local');
+const DIST = path.join(ROOT, localFlag ? 'dist-local' : 'dist');
 
 function walkFiles(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
@@ -33,7 +32,6 @@ function runPrepare() {
 }
 
 function runAstroBuild() {
-  fs.rmSync(DIST, { recursive: true, force: true });
   const buildId = hashBuildVersion();
   const env = {
     ...process.env,
@@ -120,6 +118,10 @@ function writeHeaders() {
     '  ! Cache-Control',
     '  Cache-Control: public, max-age=31536000, immutable',
     '',
+    '/vivera.ics',
+    '  Content-Type: text/calendar; charset=utf-8',
+    '  Content-Disposition: attachment; filename="vivera.ics"',
+    '',
     '/login',
     '  ! Content-Security-Policy',
     `  Content-Security-Policy: ${loginCsp}`,
@@ -163,8 +165,8 @@ function writeHeaders() {
   ].join('\n');
 
   fs.writeFileSync(path.join(DIST, '_headers'), headers, 'utf8');
-  fs.writeFileSync(path.join(ROOT, 'public', '_headers'), headers, 'utf8');
-  console.log('[build] Wrote dist/_headers and public/_headers');
+  if (!localFlag) fs.writeFileSync(path.join(ROOT, 'public', '_headers'), headers, 'utf8');
+  console.log('[build] Wrote route headers for', path.basename(DIST));
 }
 
 function collectAssetsForHtml(htmlRel) {
@@ -301,4 +303,4 @@ const buildId = runAstroBuild();
 hashAndRewriteFonts();
 writeHeaders();
 writeScannerSw(buildId);
-writeBundleReport(buildId);
+if (!localFlag) writeBundleReport(buildId);

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Activity } from './Activity.tsx';
 import {
   ApiClientError,
   apiFetch,
@@ -52,6 +53,11 @@ export function Ops() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
+  const [automatic, setAutomatic] = useState(true);
+  const [updated, setUpdated] = useState(0);
+  const overviewRequest = useRef(0);
+  const searchRequest = useRef(0);
+  const lastCases = useRef<number | null>(null);
 
   // Settings form state
   const [domainInput, setDomainInput] = useState('');
@@ -64,6 +70,8 @@ export function Ops() {
   const [deskChecked, setDeskChecked] = useState(false);
 
   function selectTab(next: AdminTab) {
+    if (tab === next) return;
+    searchRequest.current++;
     setTab(next);
     setFilter('ALL');
     setSearchQ('');
@@ -82,13 +90,21 @@ export function Ops() {
     }
   }
 
-  async function loadOverview() {
+  async function loadOverview(background = false) {
+    const request = ++overviewRequest.current;
     try {
       const res = await apiFetch<AdminOverviewDto>('/api/admin/overview');
+      if (request !== overviewRequest.current) return;
+      setUpdated(res.nowMs);
       setOverview(res.data);
-      setDomainInput(res.data.domain ?? '');
+      if (!background) setDomainInput(res.data.domain ?? '');
+      if (background && lastCases.current !== res.data.openCases)
+        void runSearch('cases', { filter: 'OPEN', q: '' });
+      lastCases.current = res.data.openCases;
       setDenied(false);
     } catch (e) {
+      if (request !== overviewRequest.current) return;
+      if (background) setAutomatic(false);
       if (redirectIfUnauthorized(e, '/ops')) return;
       if (e instanceof ApiClientError && e.code === 'FORBIDDEN') {
         setDenied(true);
@@ -96,7 +112,7 @@ export function Ops() {
       }
       setError(errorMessage(e, 'Unable to load overview.'));
     } finally {
-      setLoading(false);
+      if (request === overviewRequest.current) setLoading(false);
     }
   }
 
@@ -110,6 +126,7 @@ export function Ops() {
       append?: boolean;
     },
   ) {
+    const request = ++searchRequest.current;
     await runOpsAction(async () => {
       const res = await apiFetch<AdminSearchResponse>('/api/admin/search', {
         method: 'POST',
@@ -122,6 +139,7 @@ export function Ops() {
           limit: 25,
         },
       });
+      if (request !== searchRequest.current) return;
       if (res.data.detail) setDetail(res.data.detail);
       if (view === 'transactions') {
         const rows = res.data.rows as AdminTxRow[];
@@ -143,13 +161,11 @@ export function Ops() {
 
   useEffect(() => {
     void loadOverview();
-    void runSearch('cases', { filter: 'OPEN', q: '' });
   }, []);
 
   useEffect(() => {
     if (denied || loading) return;
     if (tab === 'overview') {
-      void loadOverview();
       void runSearch('cases', { filter: 'OPEN', q: '' });
     } else if (tab === 'transactions') {
       void runSearch('transactions', { filter, q: searchQ });
@@ -158,7 +174,22 @@ export function Ops() {
     } else if (tab === 'audit') {
       void runSearch('audit', { filter, q: searchQ });
     }
-  }, [tab, denied]);
+  }, [tab, denied, loading]);
+
+  useEffect(() => {
+    if (loading || denied || tab !== 'overview' || !automatic) return;
+    const tick = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) void loadOverview(true);
+    };
+    const timer = window.setInterval(tick, 15000);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('online', tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('online', tick);
+    };
+  }, [tab, automatic, denied, loading]);
 
   async function onExportCsv(view: 'attendees' | 'transactions') {
     await runOpsAction(async () => {
@@ -324,6 +355,17 @@ export function Ops() {
         ))}
       </div>
 
+      {overview && tab === 'overview' && (
+        <Activity
+          data={overview}
+          updated={updated}
+          automatic={automatic}
+          onToggle={() => {
+            if (!automatic) void loadOverview(true);
+            setAutomatic(!automatic);
+          }}
+        />
+      )}
       {overview && (
         <section class="ops-totals" aria-label="Live event totals">
           <div class="ops-stat">
@@ -365,14 +407,17 @@ export function Ops() {
             <span class="muted" style="font-size:0.875rem">
               Sales: <strong>{overview.sales}</strong> · Doors:{' '}
               <strong>{overview.doors ? 'OPEN' : 'CLOSED'}</strong> · Policy v{overview.policyRev} ·
-              Domain: <strong>{overview.domain ?? 'Any verified'}</strong> · Last sync:{' '}
-              {formatIstShort(overview.lastSyncMs)}
+              Domain: <strong>{overview.domain ?? 'Any verified'}</strong>
             </span>
             <div class="row-wrap">
               <button
                 type="button"
                 class="btn btn-secondary btn-sm"
-                onClick={() => void loadOverview()}
+                onClick={() => {
+                  setError(null);
+                  void loadOverview();
+                  void runSearch('cases', { filter: 'OPEN', q: '' });
+                }}
               >
                 Refresh
               </button>

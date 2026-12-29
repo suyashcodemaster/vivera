@@ -1,16 +1,30 @@
 ---
+import SeatPrint from '../components/SeatPrint.astro';
+import Icon from '../components/Icon.astro';
 import Shell from '../layouts/Shell.astro';
 import '../styles/booking.css';
 ---
 
 <Shell title="Sign in · Vivera" theme="paper">
-  <section class="container task-main">
+  <section class="container task-main login-stage">
+    <div class="login-art" aria-hidden="true">
+      <div>
+        <span>20 FEB 27</span>
+        <Icon name="spark" size={40} />
+      </div>
+      <strong>VIVERA</strong>
+      <SeatPrint />
+      <div>
+        <span>Main Auditorium</span>
+        <span>VIT Vellore</span>
+      </div>
+    </div>
     <div class="login-shell stack-4">
       <div>
-        <span class="meta-label">Verified account</span>
+        <span class="meta-label">Vivera · Your account</span>
         <h1 class="task-title">Sign in</h1>
         <p class="muted" style="margin:8px 0 0">
-          One verified account can hold a seat, join the waitlist, or own one pass.
+          Use the same email for booking, payment updates and your pass.
         </p>
       </div>
       <div id="login-root">

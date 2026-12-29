@@ -24,7 +24,7 @@ export function Recovery({ recovery, onRefreshed }: RecoveryProps) {
       setStatusNote(
         res.data.throttled
           ? 'Already checked in the last 10 seconds. Showing the latest verified state.'
-          : 'Checked with payment records.',
+          : 'Status check requested. We’ll show any updates here.',
       );
       onRefreshed();
     } catch (e) {
@@ -46,7 +46,7 @@ export function Recovery({ recovery, onRefreshed }: RecoveryProps) {
   return (
     <section class="card stack-3" aria-label="Payment recovery status" aria-live="polite">
       <div class="row-wrap" style="justify-content:space-between">
-        <span class={`badge ${badgeClass}`}>{recovery.state}</span>
+        <span class={`badge ${badgeClass}`}>{recovery.state.replaceAll('_', ' ')}</span>
         <span class="muted tabular" style="font-size:0.8125rem">
           Updated {formatIstShort(recovery.updatedMs)}
         </span>

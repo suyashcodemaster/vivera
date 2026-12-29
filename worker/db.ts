@@ -43,6 +43,7 @@ export interface Env {
   READ_LIMIT?: RateLimitBinding;
   GATE_LIMIT?: RateLimitBinding;
   APP_ORIGIN: string;
+  PUBLIC_ORIGIN?: string;
   FIREBASE_PROJECT_ID?: string;
   FIREBASE_API_KEY?: string;
   ADMIN_UID?: string;

@@ -36,6 +36,9 @@ test.describe('two-context F04 race and checkout hold', () => {
     await expect(pageB.getByRole('button', { name: 'F04, held, Gate 2' }).first()).toBeDisabled();
     await expect(pageB.getByText('99 of 100 free')).toBeVisible();
 
+    await expect(pageB.getByText(/F04 is no longer available/)).toBeVisible();
+    await expect(pageB.getByRole('button', { name: /Select nearby/ })).toBeEnabled();
+    await expect(pageB).toHaveURL(/seat=F04/);
     const raceRes = await pageB.evaluate(async () => {
       const r = await fetch('/api/holds', {
         method: 'POST',

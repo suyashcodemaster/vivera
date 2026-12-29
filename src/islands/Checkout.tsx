@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   ApiClientError,
   apiFetch,
-  clearStableKey,
   errorMessage,
   getStableKey,
   newIdempotencyKey,
@@ -20,6 +19,7 @@ import {
   checkCountdownAnnouncement,
   createClockAnchor,
   createThresholdTracker,
+  HOLD_MS,
   formatCountdown,
   formatInr,
   remainingFromAnchor,
@@ -41,11 +41,26 @@ export function Checkout() {
   const [localModal, setLocalModal] = useState(false);
   const anchorRef = useRef<ServerClockAnchor | null>(null);
   const trackerRef = useRef(createThresholdTracker());
-  const localMode = isLocalFixtureMode();
+  const localMode = import.meta.env.PUBLIC_VIVERA_LOCAL === 'true' && isLocalFixtureMode();
+  const activeClaim = useRef<string | null>(null);
+  const requestNumber = useRef(0);
+  const orderLoading = useRef<string | null>(null);
+  const [pendingChecks, setPendingChecks] = useState(0);
 
   async function loadMe(): Promise<MeDto | null> {
+    const request = ++requestNumber.current;
     try {
       const r = await apiFetch<MeDto>('/api/me');
+      if (request !== requestNumber.current) return null;
+      const claimId = r.data.claim?.id ?? null;
+      if (activeClaim.current !== claimId) {
+        activeClaim.current = claimId;
+        setOrder(null);
+        setOrderPending(false);
+        setPendingChecks(0);
+        setOtherTabOpen(false);
+        trackerRef.current = createThresholdTracker();
+      }
       anchorRef.current = createClockAnchor(r.nowMs, r.rttMs);
       setMe(r.data);
       if (r.data.claim?.untilMs) {
@@ -53,15 +68,19 @@ export function Checkout() {
       }
       return r.data;
     } catch (e) {
+      if (request !== requestNumber.current) return null;
       if (redirectIfUnauthorized(e, '/checkout')) return null;
       setError(errorMessage(e, 'Could not load checkout status.'));
       return null;
     } finally {
-      setLoading(false);
+      if (request === requestNumber.current) setLoading(false);
     }
   }
 
   async function ensureOrder(claimId: string) {
+    if (orderLoading.current === claimId || claimId !== activeClaim.current) return;
+    orderLoading.current = claimId;
+    setError(null);
     const key = getStableKey(`order:${claimId}`);
     try {
       const r = await apiFetch<OrderDto | OrderPendingDto>('/api/orders', {
@@ -69,7 +88,9 @@ export function Checkout() {
         body: { claimId },
         idempotencyKey: key,
       });
+      if (activeClaim.current !== claimId) return;
       if (r.status === 202) {
+        setPendingChecks((n) => n + 1);
         setOrderPending(true);
         setOrder(null);
       } else {
@@ -77,30 +98,39 @@ export function Checkout() {
         setOrderPending(false);
       }
     } catch (e) {
-      clearStableKey(`order:${claimId}`);
+      if (activeClaim.current !== claimId) return;
+      setOrderPending(false);
       if (e instanceof ApiClientError && e.code === 'HOLD_EXPIRED') {
         await loadMe();
         return;
       }
       setError(errorMessage(e, 'Unable to prepare payment order.'));
+    } finally {
+      if (orderLoading.current === claimId) orderLoading.current = null;
     }
   }
 
+  // The server reuses the existing order. Never poll after the hold or on hidden tabs.
   useEffect(() => {
-    void (async () => {
-      const data = await loadMe();
-      if (!data) return;
-      if (data.claim?.state === 'CONFIRMED' && data.ticketRef) {
-        window.location.assign('/ticket');
-        return;
-      }
-      if (data.claim?.state === 'HELD') {
-        void ensureOrder(data.claim.id);
-        if (!localMode) {
-          void loadRazorpayScript().catch(() => {});
-        }
-      }
-    })();
+    const claim = me?.claim;
+    if (!orderPending || !claim || claim.state !== 'HELD' || pendingChecks > 3) return;
+    const timer = window.setTimeout(
+      () => {
+        if (
+          document.visibilityState === 'visible' &&
+          anchorRef.current &&
+          claim.untilMs &&
+          remainingFromAnchor(anchorRef.current, claim.untilMs) > 0
+        )
+          void ensureOrder(claim.id);
+      },
+      2000 * 2 ** (pendingChecks - 1),
+    );
+    return () => window.clearTimeout(timer);
+  }, [orderPending, pendingChecks, me?.claim?.id, me?.claim?.state]);
+
+  useEffect(() => {
+    void loadMe();
 
     const live = new LiveClient({
       onSnapshot: () => {},
@@ -114,14 +144,25 @@ export function Checkout() {
     live.start();
 
     const unsubTab = subscribeCheckoutState((st) => {
-      setOtherTabOpen(st.open);
+      if (st.claimId === activeClaim.current) setOtherTabOpen(st.open);
     });
 
     return () => {
+      requestNumber.current++;
+      activeClaim.current = null;
       live.close();
       unsubTab();
     };
   }, []);
+
+  useEffect(() => {
+    const claim = me?.claim;
+    if (claim?.state === 'HELD') {
+      void ensureOrder(claim.id);
+      if (!localMode) void loadRazorpayScript().catch(() => {});
+    }
+    if (claim?.state === 'CONFIRMED' && me?.ticketRef) location.replace('/ticket');
+  }, [me?.claim?.id, me?.claim?.state, me?.ticketRef]);
 
   useEffect(() => {
     const untilMs = me?.claim?.untilMs;
@@ -136,7 +177,7 @@ export function Checkout() {
         window.clearInterval(id);
         void loadMe();
       }
-    }, 250);
+    }, 500);
     return () => window.clearInterval(id);
   }, [me?.claim?.id, me?.claim?.untilMs, me?.claim?.state]);
 
@@ -198,9 +239,9 @@ export function Checkout() {
         setError('Hold time has ended. Checking payment status.');
         return;
       }
-      if (!order) {
+      if (fresh.recovery?.action === 'WAIT' || fresh.recovery?.action === 'CONTACT_DESK') return;
+      if (!order || order.claimId !== fresh.claim.id || order.seat !== fresh.claim.seat) {
         await ensureOrder(fresh.claim.id);
-        setBusy(false);
         return;
       }
       if (localMode) {
@@ -293,6 +334,19 @@ export function Checkout() {
     );
   }
 
+  if (claim?.state === 'WAITING')
+    return (
+      <div class="card stack-3">
+        <h2>You’re on the waitlist</h2>
+        <p>
+          We’ll assign a seat when one becomes available. Keep the seat map open to see your
+          position.
+        </p>
+        <a class="btn btn-primary" href="/seats">
+          View waitlist
+        </a>
+      </div>
+    );
   if (claim?.state === 'CONFIRMED' && me.ticketRef) {
     return (
       <div class="card card-strong stack-4">
@@ -310,7 +364,8 @@ export function Checkout() {
 
   const canPay =
     claim?.state === 'HELD' &&
-    remainingMs > 0 &&
+    remainingMs > 1000 &&
+    order?.claimId === claim.id &&
     !orderPending &&
     !otherTabOpen &&
     recovery?.action !== 'WAIT' &&
@@ -336,18 +391,23 @@ export function Checkout() {
             </div>
             <div style="text-align:right">
               <span class="meta-label">Time left</span>
-              <div class="receipt-timer">{formatCountdown(remainingMs)}</div>
+              <div class="receipt-timer" data-urgent={remainingMs <= 60_000}>
+                {formatCountdown(remainingMs)}
+              </div>
             </div>
           </div>
 
+          <div class="time-track" aria-hidden="true">
+            <span style={{ transform: `scaleX(${Math.min(1, remainingMs / HOLD_MS)})` }} />
+          </div>
           <ul class="receipt-lines">
             <li>
               <span>Show</span>
-              <strong>Vivera · VIT Vellore (demo)</strong>
+              <strong>Vivera · VIT Vellore</strong>
             </li>
             <li>
-              <span>Seat</span>
-              <strong>{claim.seat}</strong>
+              <span>Date</span>
+              <strong>20 Feb 2027 · 5:30 PM</strong>
             </li>
             <li>
               <span>Entry gate</span>
@@ -360,14 +420,14 @@ export function Checkout() {
               </span>
             </li>
             <li class="receipt-total">
-              <span>Total (Test Mode)</span>
+              <span>Total</span>
               <span class="tabular">{formatInr(19900)}</span>
             </li>
           </ul>
 
           <p class="muted" style="margin:0;font-size:0.8125rem">
-            Policy: 5 minutes to submit payment, plus a separate 90-second verification window for
-            slow delivery. Payments verified after release are automatically refunded.
+            Pay before the timer ends. If you’ve already submitted payment, we’ll check with
+            Razorpay for up to 90 more seconds. Please don’t pay twice.
           </p>
 
           {otherTabOpen && (
@@ -397,23 +457,23 @@ export function Checkout() {
                 : recovery?.action === 'WAIT'
                   ? 'Checking your payment. Please don’t pay again.'
                   : !order
-                    ? 'Prepare payment order'
+                    ? 'Preparing payment…'
                     : `Pay ${formatInr(19900)} · Test Mode`}
           </button>
 
-          {!order && !orderPending && (
+          {!order && (orderPending || error) && remainingMs > 1000 && (
             <button
               type="button"
               class="btn btn-secondary btn-sm"
               onClick={() => claim && void ensureOrder(claim.id)}
             >
-              Retry preparing order
+              {orderPending ? 'Check order status' : 'Retry preparing order'}
             </button>
           )}
         </article>
       )}
 
-      {localModal && localMode && (
+      {import.meta.env.PUBLIC_VIVERA_LOCAL === 'true' && localModal && localMode && (
         <section
           class="card card-strong stack-3"
           role="dialog"

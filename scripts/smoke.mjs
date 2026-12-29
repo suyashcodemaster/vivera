@@ -1,20 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-let origin = process.env.APP_ORIGIN ?? '';
-
-if (!origin) {
-  const secretsPath = path.join(ROOT, '.secrets.local.json');
-  if (fs.existsSync(secretsPath)) {
-    const s = JSON.parse(fs.readFileSync(secretsPath, 'utf8'));
-    origin = s.APP_ORIGIN ?? '';
-  }
-}
-
+let origin = process.env.APP_ORIGIN ?? 'https://vivera.pages.dev';
 if (!origin || !origin.startsWith('http')) {
-  console.error('[smoke] Missing APP_ORIGIN in environment or .secrets.local.json');
+  console.error('[smoke] Missing APP_ORIGIN in environment');
   process.exit(1);
 }
 origin = origin.replace(/\/$/, '');
@@ -85,6 +71,52 @@ for (const page of ['/', '/night', '/entry', '/help', '/seats']) {
     }
   });
 }
+
+await check('Route-specific headers for sign-in, payment and gate camera', async () => {
+  for (const [path, permission] of [
+    ['/login', 'https://apis.google.com'],
+    ['/checkout', 'https://checkout.razorpay.com'],
+    ['/scan', 'camera=(self)'],
+  ]) {
+    const response = await fetch(origin + path);
+    const header =
+      response.headers.get(path === '/scan' ? 'permissions-policy' : 'content-security-policy') ??
+      '';
+    if (
+      !response.ok ||
+      !header.includes(permission) ||
+      header.split('default-src').length > 2 ||
+      header.includes('camera=()')
+    )
+      throw new Error('Invalid policy for ' + path);
+    if (!response.headers.get('cache-control')?.includes('no-store'))
+      throw new Error('Expected no-store for ' + path);
+    await response.body?.cancel();
+  }
+});
+await check('No local fixture controls in client bundles', async () => {
+  for (const path of ['/login', '/checkout']) {
+    const html = await (await fetch(origin + path)).text();
+    const entries = [...html.matchAll(/<script[^>]+src="(\/_astro\/[^"]+\.js)"/g)];
+    if (!entries.length) throw new Error('No client entry for ' + path);
+    for (const [, src] of entries) {
+      const response = await fetch(origin + src);
+      if (
+        !response.ok ||
+        /__local\/(login|pay)|VIT Student A|Simulate captured/.test(await response.text())
+      )
+        throw new Error('Missing or non-production client bundle: ' + src);
+    }
+  }
+});
+await check('Concert poster, seat map link and calendar', async () => {
+  const html = await (await fetch(origin)).text();
+  if (!html.includes('class="checkerboard"') || !html.includes('href="/seats"'))
+    throw new Error('Missing poster links');
+  const response = await fetch(origin + '/vivera.ics');
+  if (!response.ok || !(await response.text()).includes('BEGIN:VEVENT'))
+    throw new Error('Missing calendar');
+});
 
 const failed = checks.filter((c) => !c.ok);
 if (failed.length > 0) {

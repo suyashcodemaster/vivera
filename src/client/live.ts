@@ -6,6 +6,7 @@ const FALLBACK_POLLS_MS = [15_000, 30_000, 60_000] as const;
 
 interface LiveHandlers {
   onSnapshot: (data: AvailabilityDto, rev: number, nowMs: number) => void;
+  onSnapshotError?: (error: unknown) => void;
   onRefreshMe?: () => void;
   onStatus?: (
     state: 'connected' | 'reconnecting' | 'offline' | 'manual',
@@ -21,7 +22,8 @@ export class LiveClient {
   private retryTimer: number | null = null;
   private fallbackIdx = 0;
   private fallbackTimer: number | null = null;
-  private lastRev = 0;
+  private lastRev = -1;
+  private latestAsOf = -1;
   private lastUpdateMs: number | null = null;
   private handlers: LiveHandlers;
   private unsubLogout: () => void;
@@ -48,8 +50,10 @@ export class LiveClient {
     this.retryIdx = 0;
     this.fallbackIdx = 0;
     this.clearTimers();
-    void this.fetchSnapshotOnce();
+    void this.refresh();
     this.connect();
+    if (this.ws?.readyState === WebSocket.OPEN)
+      this.handlers.onStatus?.('connected', this.lastUpdateMs);
   }
 
   close(): void {
@@ -83,7 +87,7 @@ export class LiveClient {
   private onVisibility = (): void => {
     if (this.closed) return;
     if (document.visibilityState === 'visible') {
-      void this.fetchSnapshotOnce();
+      void this.refresh();
       this.handlers.onRefreshMe?.();
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
         this.connect();
@@ -99,24 +103,39 @@ export class LiveClient {
 
   private onOffline = (): void => {
     this.clearTimers();
+    this.ws?.close();
+    this.ws = null;
     this.handlers.onStatus?.('offline', this.lastUpdateMs);
   };
 
-  private async fetchSnapshotOnce(): Promise<void> {
+  // HTTP snapshots may come from the short-lived edge cache while WebSocket pushes
+  // are ordered by the Durable Object. Both must pass the same freshness check.
+  private accept(data: AvailabilityDto, rev: number, nowMs: number) {
+    if (
+      this.closed ||
+      rev < this.lastRev ||
+      (rev === this.lastRev && data.asOfMs < this.latestAsOf)
+    )
+      return;
+    this.lastRev = rev;
+    this.latestAsOf = data.asOfMs;
+    this.lastUpdateMs = Date.now();
+    this.handlers.onSnapshot(data, rev, nowMs);
+  }
+
+  async refresh(): Promise<void> {
+    const previous = this.lastUpdateMs;
     try {
       const res = await apiFetch<AvailabilityDto>('/api/availability');
-      if (res.rev >= this.lastRev) {
-        this.lastRev = res.rev;
-        this.lastUpdateMs = Date.now();
-        this.handlers.onSnapshot(res.data, res.rev, res.nowMs);
-      }
-    } catch {
-      // Keep last known view; caller status reflects disconnect
+      this.accept(res.data, res.rev, res.nowMs);
+    } catch (error) {
+      if (!this.closed && previous === this.lastUpdateMs) this.handlers.onSnapshotError?.(error);
     }
   }
 
   private scheduleFallbackPoll(): void {
-    if (this.closed || this.fallbackTimer !== null) return;
+    if (this.closed || this.fallbackTimer !== null || this.ws?.readyState === WebSocket.OPEN)
+      return;
     if (this.fallbackIdx >= FALLBACK_POLLS_MS.length) {
       this.handlers.onStatus?.('manual', this.lastUpdateMs);
       return;
@@ -126,13 +145,17 @@ export class LiveClient {
       this.fallbackTimer = null;
       if (this.closed || document.visibilityState !== 'visible') return;
       if (this.ws?.readyState === WebSocket.OPEN) return;
-      await this.fetchSnapshotOnce();
+      await this.refresh();
       this.scheduleFallbackPoll();
     }, delay);
   }
 
   private connect(): void {
-    if (this.closed || typeof WebSocket === 'undefined') return;
+    if (this.closed) return;
+    if (typeof WebSocket === 'undefined') {
+      this.handlers.onStatus?.('manual', this.lastUpdateMs);
+      return;
+    }
     if (!navigator.onLine) {
       this.handlers.onStatus?.('offline', this.lastUpdateMs);
       return;
@@ -151,7 +174,7 @@ export class LiveClient {
       this.ws = ws;
 
       ws.onopen = () => {
-        if (this.closed) {
+        if (this.closed || this.ws !== ws) {
           ws.close();
           return;
         }
@@ -162,6 +185,7 @@ export class LiveClient {
       };
 
       ws.onmessage = (ev) => {
+        if (this.ws !== ws || this.closed) return;
         if (typeof ev.data !== 'string') return;
         let msg: ServerPushEvent;
         try {
@@ -170,11 +194,7 @@ export class LiveClient {
           return;
         }
         if (msg.type === 'snapshot') {
-          if (msg.rev >= this.lastRev) {
-            this.lastRev = msg.rev;
-            this.lastUpdateMs = Date.now();
-            this.handlers.onSnapshot(msg.data, msg.rev, msg.nowMs);
-          }
+          this.accept(msg.data, msg.rev, msg.nowMs);
         } else if (msg.type === 'refreshMe') {
           this.handlers.onRefreshMe?.();
         } else if (msg.type === 'authExpired') {
@@ -183,6 +203,7 @@ export class LiveClient {
       };
 
       ws.onclose = () => {
+        if (this.ws !== ws) return;
         this.ws = null;
         if (this.closed) return;
         if (!navigator.onLine) {

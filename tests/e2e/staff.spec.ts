@@ -42,6 +42,12 @@ test.describe('staff authorization boundaries and organizer ops', () => {
     await aPage.getByRole('button', { name: /Organizer Admin/i }).click();
     await aPage.waitForURL((u) => u.pathname === '/ops');
     await expect(aPage.getByRole('heading', { name: /Ledger & Operations/i })).toBeVisible();
+    await expect(aPage.getByRole('progressbar', { name: 'Checked in' })).toHaveAttribute(
+      'value',
+      '0',
+    );
+    await aPage.getByRole('button', { name: 'Pause updates' }).click();
+    await expect(aPage.getByRole('button', { name: 'Resume updates' })).toBeVisible();
     await aPage.getByRole('tab', { name: 'Transactions' }).click();
     await expect(aPage.getByRole('button', { name: 'Export CSV' })).toBeVisible();
     await adminCtx.close();

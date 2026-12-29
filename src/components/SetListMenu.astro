@@ -8,30 +8,30 @@ const items = [
     num: '01',
     href: '/seats',
     title: 'Choose your seat',
-    desc: 'Live 100-seat plan · ₹199 Test Mode',
+    desc: 'Live seat map · ₹199',
   },
   {
     num: '02',
     href: '/night',
     title: 'The night',
-    desc: '17:30 doors, support, headline set, close',
+    desc: 'Show times and calendar',
   },
   { num: '03', href: '/entry', title: 'Getting in', desc: 'Gate 1 (A–E), Gate 2 (F–J), help desk' },
   {
     num: '04',
     href: '/help',
-    title: 'Help & rules',
-    desc: '5-minute holds, waitlist, refunds, privacy',
+    title: 'Help',
+    desc: 'Booking, payment and refunds',
   },
-  { num: '05', href: '/ticket', title: 'My pass', desc: 'View, save PNG, or check order status' },
+  { num: '05', href: '/ticket', title: 'My pass', desc: 'Save your ticket or check a payment' },
 ];
 ---
 
 <dialog id="set-list-menu" class="set-list-menu" aria-label="Site navigation">
   <div class="menu-inner">
     <div class="menu-head">
-      <span class="wordmark" style="color:var(--ink)">
-        <span class="wordmark-dot" aria-hidden="true"></span>
+      <span class="wordmark">
+        <img src="/favicon.svg" width="32" height="32" alt="" />
         VIVERA
       </span>
       <button
@@ -65,7 +65,7 @@ const items = [
         Choose your seat · ₹199
       </a>
       <p style="margin:0;font-size:0.8125rem;color:var(--muted-light)">
-        Student project · Demo event · Test payments only
+        Razorpay Test Mode · No real charge
       </p>
     </div>
   </div>

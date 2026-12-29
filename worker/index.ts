@@ -206,7 +206,10 @@ export async function handleApiRequest(
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
-  const origin = env.APP_ORIGIN || url.origin;
+  // The Pages service binding preserves the public URL. Never allow arbitrary
+  // pages.dev previews or use the browser-supplied Origin as the allowlist.
+  const origin =
+    url.origin === env.PUBLIC_ORIGIN ? env.PUBLIC_ORIGIN : env.APP_ORIGIN || url.origin;
   const identityFactory = deps?.createIdentity ?? defaultIdentity;
 
   const stub = getStub(env);
@@ -243,7 +246,7 @@ export async function handleApiRequest(
     // --- Public health ---
     if (method === 'GET' && path === '/api/health') {
       return jsonOk(
-        { ok: true as const, build: env.BUILD_ID ?? 'dev', testMode: true as const },
+        { ok: true as const, build: env.BUILD_ID ?? 'vivera-v1', testMode: true as const },
         nowMs,
         0,
       );

@@ -1,0 +1,122 @@
+---
+import Icon from './Icon.astro';
+import { EVENT } from '../event.ts';
+const tiles = [
+  {
+    title: 'Doors open',
+    time: EVENT.schedule[0].time,
+    link: '/entry',
+    action: 'Find your gate',
+    art: 'star',
+  },
+  {
+    title: 'First chord',
+    time: EVENT.schedule[1].time,
+    link: '/night#opening',
+    action: 'Opening set',
+    art: 'wave',
+  },
+  {
+    title: 'Headliner',
+    time: EVENT.schedule[2].time,
+    link: '/night#headline',
+    action: 'The main set',
+    art: 'record',
+  },
+  {
+    title: 'Final bow',
+    time: EVENT.schedule[3].time,
+    link: '/night#close',
+    action: 'After the show',
+    art: 'sun',
+  },
+] as const;
+---
+
+<section id="show" class="show-board container">
+  <div class="section-intro">
+    <div>
+      <p class="eyebrow">
+        <Icon name="spark" /> Saturday · 20 February
+      </p>
+      <h2>The running order</h2>
+    </div>
+    <a class="underlink" href="/night">
+      Full schedule & calendar <Icon name="diagonal" />
+    </a>
+  </div>
+  <div class="checkerboard">
+    {tiles.map((tile, i) => (
+      <a class="show-tile" href={tile.link}>
+        <div class="tile-copy">
+          <div class="tile-time">
+            <span>{tile.time} IST</span>
+            <Icon name="diagonal" size={24} />
+          </div>
+          <h3>{tile.title}</h3>
+          <span>{tile.action}</span>
+        </div>
+        <div class:list={['tile-art', tile.art]} aria-hidden="true">
+          <svg viewBox="0 0 200 200">
+            {i === 0 &&
+              Array.from({ length: 14 }, (_, j) => (
+                <rect
+                  x="87"
+                  y="8"
+                  width="26"
+                  height="96"
+                  transform={`rotate(${(j * 360) / 14} 100 100)`}
+                  fill="currentColor"
+                />
+              ))}
+            {i === 1 &&
+              Array.from({ length: 13 }, (_, j) => {
+                const h = 25 + (140 * (1 + Math.sin(j * 0.86 - 1.4))) / 2;
+                return (
+                  <rect
+                    x={9 + j * 14.4}
+                    y={100 - h / 2}
+                    width="10"
+                    height={h}
+                    rx="5"
+                    fill="currentColor"
+                  />
+                );
+              })}
+            {i === 2 && (
+              <>
+                <circle cx="100" cy="100" r="90" fill="currentColor" />
+                {Array.from({ length: 8 }, (_, j) => (
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r={42 + j * 6}
+                    fill="none"
+                    stroke="var(--sky)"
+                    stroke-width="1.2"
+                    stroke-dasharray={`${36 + j * 4} ${30 + j * 4}`}
+                  />
+                ))}
+                <circle cx="100" cy="100" r="34" fill="var(--orange)" />
+                <circle cx="100" cy="100" r="8" fill="var(--paper)" />
+              </>
+            )}
+            {i === 3 &&
+              Array.from({ length: 12 }, (_, j) => (
+                <ellipse
+                  cx="100"
+                  cy="100"
+                  rx="91"
+                  ry="30"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="3"
+                  transform={`rotate(${j * 15} 100 100)`}
+                />
+              ))}
+          </svg>
+        </div>
+      </a>
+    ))}
+  </div>
+</section>

@@ -42,24 +42,22 @@ export function loadRazorpayScript(): Promise<void> {
   if (window.Razorpay) return Promise.resolve();
   if (scriptLoadPromise) return scriptLoadPromise;
   scriptLoadPromise = new Promise<void>((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(
-      `script[src="${CHECKOUT_SCRIPT_SRC}"]`,
-    );
-    if (existing) {
-      existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener('error', () => reject(new Error('RAZORPAY_SCRIPT_FAILED')), {
-        once: true,
-      });
-      return;
-    }
     const script = document.createElement('script');
-    script.src = CHECKOUT_SCRIPT_SRC;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
+    const timeout = window.setTimeout(failed, 12_000);
+    function failed() {
+      window.clearTimeout(timeout);
+      script.remove();
       scriptLoadPromise = null;
       reject(new Error('RAZORPAY_SCRIPT_FAILED'));
+    }
+    script.src = CHECKOUT_SCRIPT_SRC;
+    script.async = true;
+    script.onload = () => {
+      window.clearTimeout(timeout);
+      if (window.Razorpay) resolve();
+      else failed();
     };
+    script.onerror = failed;
     document.head.appendChild(script);
   });
   return scriptLoadPromise;
@@ -105,11 +103,13 @@ export async function openRazorpayCheckout(
   },
 ): Promise<boolean> {
   if (checkoutOpen) return false;
+  const started = performance.now();
   await loadRazorpayScript();
+  if (checkoutOpen) return false;
   if (!window.Razorpay) {
     throw new Error('RAZORPAY_UNAVAILABLE');
   }
-  const timeoutSec = Math.floor(remainingMs / 1000);
+  const timeoutSec = Math.floor((remainingMs - (performance.now() - started)) / 1000);
   if (timeoutSec < 1) {
     callbacks.onDismiss();
     return false;
@@ -118,38 +118,47 @@ export async function openRazorpayCheckout(
   checkoutOpen = true;
   broadcastCheckoutState(true, order.claimId);
 
-  const instance = new window.Razorpay({
-    key: order.keyId,
-    order_id: order.orderId,
-    amount: order.amount,
-    currency: order.currency,
-    name: 'Vivera',
-    description: `Seat ${order.seat} · Gate ${order.gate} (Test Mode)`,
-    timeout: timeoutSec,
-    retry: { enabled: false },
-    theme: { color: '#111412' },
-    modal: {
-      backdropclose: false,
-      escape: true,
-      ondismiss: () => {
-        checkoutOpen = false;
-        broadcastCheckoutState(false, order.claimId);
-        callbacks.onDismiss();
-      },
-    },
-    handler: (resp) => {
-      checkoutOpen = false;
-      broadcastCheckoutState(false, order.claimId);
-      callbacks.onSuccess(resp);
-    },
-  });
-
-  instance.on('payment.failed', () => {
+  let settled = false;
+  function release() {
+    if (settled) return false;
+    settled = true;
     checkoutOpen = false;
+    window.removeEventListener('pagehide', release);
     broadcastCheckoutState(false, order.claimId);
-    callbacks.onPaymentFailed();
-  });
+    return true;
+  }
+  window.addEventListener('pagehide', release);
+  try {
+    const instance = new window.Razorpay({
+      key: order.keyId,
+      order_id: order.orderId,
+      amount: order.amount,
+      currency: order.currency,
+      name: 'Vivera',
+      description: `Seat ${order.seat} · Gate ${order.gate} (Test Mode)`,
+      timeout: timeoutSec,
+      retry: { enabled: false },
+      theme: { color: '#1D31A4' },
+      modal: {
+        backdropclose: false,
+        escape: true,
+        ondismiss: () => {
+          if (release()) callbacks.onDismiss();
+        },
+      },
+      handler: (resp) => {
+        if (release()) callbacks.onSuccess(resp);
+      },
+    });
 
-  instance.open();
-  return true;
+    instance.on('payment.failed', () => {
+      if (release()) callbacks.onPaymentFailed();
+    });
+
+    instance.open();
+    return true;
+  } catch (error) {
+    release();
+    throw error;
+  }
 }
