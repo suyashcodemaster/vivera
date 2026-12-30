@@ -1,5 +1,7 @@
 # Vivera release verification
 
+**31 December 2026 update.** [Firebase and Razorpay Test Mode evidence](provider-verification.md) covers the hosted checks on the private inventory. [Current CI](https://github.com/suyashcodemaster/vivera/actions/workflows/ci.yml) exercises local fixtures. The earlier runs below are retained for comparison.
+
 The payment and gate release [fe6ada6](https://github.com/suyashcodemaster/vivera/commit/fe6ada6baebb1d6be4350f4521de97ac52bb2e32) passed the checks below on 30 December 2026. The deployment retained the original database, host-only sessions, QR signing key and Razorpay Test Mode. The organizer controls sales, doors and offline custody.
 
 ## Reproduced failures and recovery
@@ -51,11 +53,9 @@ Cloudflare Pages `d91d871f` and Worker `f53b8cc3-e809-4cf7-873d-597c31cf47b0` ea
 
 Under the same 400 kb/s, 400 ms, 4× CPU profile, three local visits reached the link in 2.43, 2.09 and 2.02 seconds. The public visits reached it in 4.44, 3.48 and 1.94 seconds. Touch feedback took 13, 17 and 22 ms. All three reached the action before the artwork arrived. Layout shift was under 0.002 in each. **Two visits missed the three-second target.** The first connection completed in 2.82 seconds and its first byte arrived at 3.22 seconds. A second batch with resource timings reached the link in 2.23, 1.81 and 2.16 seconds. First bytes arrived at 0.47–0.53 seconds, the last blocking stylesheet completed at 1.47–1.66 seconds and the poster at 4.05–4.14 seconds. Overall four of six public visits met the loading target. All six met the 100 ms feedback target. These are synthetic measurements from one machine. Keep `npm run test:profile` separate from correctness tests and repeat on a representative venue connection.
 
-## Controlled rehearsal still needed
+## Remaining field checks
 
 1. Confirm the actual auditorium entrance, set times, artist details, gate staffing and help desk. The directions link searches the configured venue. An exact door pin has not been verified.
-2. Exercise real Google and email sign-in, mailbox verification, reset and session expiry with authorized accounts. Keep credentials and email links outside this repository.
-3. During an authorized Test Mode sales window, exercise failure, success, browser closure and refund. Check delivery in Razorpay, ticket recovery, totals and the existing Worker webhook. No real-money flow is supported.
-4. Rehearse with two actual gate phones, dim light, saved passes, airplane mode, charging and restart. Verify exclusive custody and signed return before enabling offline gates. Desktop WebKit cannot certify iPhone Safari behavior. Follow the [gate runbook](gate-runbook.md). Never finalize production sales for a drill.
+2. Rehearse with two actual gate phones, dim light, saved passes, airplane mode, charging and restart. Verify exclusive custody and signed return before enabling offline gates. Desktop WebKit cannot certify iPhone Safari behavior. Follow the [gate runbook](gate-runbook.md). Never finalize production sales for a drill.
 
 [Previous verification record](https://github.com/suyashcodemaster/vivera/blob/38641d9/docs/verification.md)

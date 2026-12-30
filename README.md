@@ -16,7 +16,9 @@ Vivera handles reserved seating for a 100-seat concert, from picking a ₹199 se
 
 **Check in once.** Guests can save their QR pass as an image. The [gate scanner](https://vivera.pages.dev/scan) checks the assigned entrance and flags repeat scans. In [Operations](https://vivera.pages.dev/ops), organizers can monitor holds, bookings and admissions, assign staff, settle entry disputes and reconcile payments. A dedicated gate phone can also take exclusive responsibility for its entrance during an outage, then sync its signed scan history. This mode stays off until the organizer rehearses it.
 
-## Testing the booking rules
+## Verify the booking flow
+
+Public sales are in preview. You can [sign in](https://vivera.pages.dev/login?next=/seats) and explore all 100 seats without reserving one. The [reviewer guide](docs/provider-verification.md) includes a four-test walkthrough, a redacted pass and results from Firebase and hosted Razorpay Test Mode. The local walkthrough needs no credentials.
 
 In a local load test, 100 simultaneous requests for F04 produced one hold and 99 conflicts. In a separate run with 500 buyers, 100 got seats and 400 joined the queue. Database checks found no duplicate seats, duplicate buyers or invalid admissions. [See the verification results](docs/verification.md).
 

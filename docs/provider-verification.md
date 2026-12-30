@@ -1,0 +1,45 @@
+# Verify Vivera without opening sales
+
+[Public site](https://vivera.pages.dev) · [Seat availability](https://vivera.pages.dev/api/availability) · [Build and Test Mode](https://vivera.pages.dev/api/health) · [CI results](https://github.com/suyashcodemaster/vivera/actions/workflows/ci.yml)
+
+**Public sales are in preview.** Test Mode prevents money moving. A successful checkout still creates a seat reservation and a pass in whichever inventory handled it. The hosted checks used separate inventory so the public event stayed empty.
+
+## Try it yourself
+
+1. [Sign in](https://vivera.pages.dev/login?next=/seats) with your own account. Explore the seating chart and [preview F04](https://vivera.pages.dev/seats?seat=F04). Public checkout is intentionally closed.
+2. To try the whole flow, use Node.js 24.19.0 in a fresh clone. Run `npm ci` followed by `npm run dev`. Open [local sign-in](http://127.0.0.1:8787/login?next=/seats), choose the Student A account and hold F04. Choose **Pay**, simulate a failure, then retry and simulate capture. The pass should show **F04 · Gate 2**. Save its PNG.
+3. For an automated check, run these commands from the repository root after `npm ci`. The test server starts and stops automatically.
+
+```sh
+npx playwright install chromium
+npm run test:e2e -- recover.spec.ts webhooks.spec.ts reserve.spec.ts
+```
+
+The four tests cover two buyers racing for F04, a failed attempt followed by a successful retry, concurrent confirmations opening the pass once, and a closed checkout recovered by webhook followed by refund and QR rejection. These repeatable local tests use simulated identity and payment services. They require no API keys or organizer access.
+
+## Hosted checks on 31 December 2026 IST
+
+The deployed app used the configured Firebase project and Razorpay’s hosted Test Mode checkout with its netbanking test bank. Each order was for 19,900 paise (₹199). No real funds moved.
+
+**Firebase.** A new attendee had no Vivera session before email verification. The verification and reset emails arrived, their action codes worked, and the reset password signed in. The verified user received an eligible attendee session with a Secure, HttpOnly, SameSite=Lax host cookie. Sign-out returned the account endpoint to HTTP 401. Removing that cookie and visiting My Pass triggered a fresh Firebase exchange and restored HTTP 200. This simulated a lost cookie without waiting for natural token expiry. Google sign-in reached the existing organizer dashboard. The organizer session was signed out after checking public totals.
+
+**F04 · failure and retry.** Closing and reopening checkout preserved the original hold deadline and order. The failed attempt left the seat held with no pass. Retrying produced one capture on the same order. Signed `payment.failed`, `payment.authorized`, `payment.captured` and `order.paid` events reached the Worker. A ₹100 refund blocked the QR. Refunding the remaining ₹99 marked the ticket revoked and the claim `VOID`, with both `refund.created` and `refund.processed` received twice. The first attempt at a full refund returned HTTP 400. Razorpay reported a ₹4.70 test fee, and the remaining refund succeeded after a second capture. The error did not identify the cause.
+
+**D03 · signed browser callback.** With WebSocket updates paused in the browser, the returned signature matched the order and payment. `POST /api/verify` returned HTTP 200. The private ledger recorded one callback and one pass. A subsequent single ₹199 refund processed and released the seat.
+
+**C08 · lost browser callback.** With WebSocket updates paused, the browser closed as it tried to send `/api/verify`. The request never reached the server. Signed provider events confirmed the booking. Reopening My Pass recovered C08 without another payment. For both D03 and C08 the QR decoded from the rendered canvas and the 1080 × 1600 PNG matched the issued payload exactly.
+
+<details>
+<summary>View the recovered C08 pass with the QR, reference and venue masked</summary>
+
+![Recovered C08 pass showing Gate 1 and ₹199 captured](recovered-pass.png)
+
+</details>
+
+## Check the records
+
+Razorpay’s authenticated API matched all three order receipts. The run recorded one failed attempt, three captures totalling ₹597 and three processed refunds totalling ₹398. C08 remains a ₹199 Test Mode capture in the private ledger. Its signing key is separate from the public event. The public dashboard reported **100 free, zero held, zero tickets, ₹0 gross, ₹0 refunded and zero open cases**.
+
+For an owner-led presentation, `node scripts/check-receipts.mjs` rechecks those orders directly through read-only provider requests. It uses the owner’s ignored `.secrets.local.json` and `.secrets.rehearsal.json`, an array of `seat`, `claimId` and `orderId` records. Only ID suffixes appear in the output. Keep both files private. Reviewers can run the four tests above without these files.
+
+The [Worker](../worker/index.ts) required the selected, verified Firebase UID, an explicit browser opt-in and a time-limited deployment. [Isolation tests](../tests/worker/rehearsal.test.ts) cover denied access, distinct inventories, altered and duplicate deliveries, and webhook routing after expiry. Both temporary settings were removed. The public Pages and Worker hosts each passed 15 read-only smoke checks, and the formerly authorized browser received HTTP 403 for the private inventory.
