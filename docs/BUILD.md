@@ -4,14 +4,14 @@
 
 [Public site](https://vivera.pages.dev) · [Source](https://github.com/suyashcodemaster/vivera) · [Verification and remaining checks](verification.md)
 
-- Application `fe6ada6` passed Windows and [Linux CI](https://github.com/suyashcodemaster/vivera/actions/runs/52714149230). Cloudflare Pages `e51944a8` fronts Worker version `2c34433d-770a-4b8c-9ac1-d59b3058f9b1`. Both returned `PREVIEW`, closed doors, Test Mode, 100 free, no holds and no confirmed seats. A later documentation commit may differ from the application build.
+- Application [e963c60](https://github.com/suyashcodemaster/vivera/commit/e963c602c2c0878e393b87b38e92589f5ae96a32) passed [Linux CI](https://github.com/suyashcodemaster/vivera/actions/runs/52758273499) with 20 unit, 21 Worker and 95 browser cases. Four Chromium-only simulations were excluded on Firefox and WebKit. Cloudflare Pages `d91d871f` fronts Worker `f53b8cc3-e809-4cf7-873d-597c31cf47b0`. Both hosts passed all 15 read-only checks. They reported `PREVIEW`, closed doors, Test Mode, 100 free seats, no holds and no confirmed bookings. The preview domain returned 403 for the API.
 - Preserve the existing `vivera-v1` SQLite Durable Object, production hosts, staff roles, Razorpay Test Mode webhook, Firebase configuration and QR key. Keep all secrets and private workspace notes outside Git. The Pages service binding forwards only `/api/*`. Sessions are per host.
 - Payments use one durable order dispatch and exact-receipt recovery. Payment observation, hold expiry, the 90-second verification cutoff and the 15-minute, 6-hour, 24-hour and 72-hour checks are separate. Keep the timing and concurrency regressions in `tests/worker/payment-races.test.ts`.
 - The [gate runbook](gate-runbook.md) covers enrollment, PIN, loss of connectivity, exclusive device custody and signed return. Leave offline checkout disabled until a physical rehearsal. Keep sales, doors and assignments under organizer control. The [event settings](../src/event.ts) still describe one fixed event.
 
 ## Resume point
 
-The first deployed profile showed that a phone could postpone its press animation until release. Verify the follow-up for immediate pointer feedback on the homepage, rerun the release checks, then update the production IDs here. Keep the slow first connection in the report. Cross-device venue verification, live account mail flows and a controlled Razorpay Test Mode purchase still require an organizer rehearsal.
+The payment, scanner, organizer and touch updates are deployed. Later documentation commits do not require a redeploy. The remaining checks involve physical gate phones, real accounts and mail delivery, a controlled vendor Test Mode rehearsal, precise venue directions and mobile performance on representative networks. See the [release evidence](verification.md). Never enable public sales or finalize the event to run an automated test.
 
 On this Windows workstation prepend the installed Node 24.19.0 directory to PATH and use `npm.cmd`. See [deployment](deployment.md) for the commands.
 

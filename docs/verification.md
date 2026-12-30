@@ -41,7 +41,15 @@ The original Worker and public Pages hostname each passed 15 read-only checks. B
 
 `npm run test:profile` uses three separate Chromium contexts with caching disabled, a 390 × 844 viewport, 400 kb/s download, 400 ms latency and 4× CPU slowdown. Usable time is the later of first contentful paint and the first frame when the link is a visible hit target. The script cancels navigation.
 
-On `fe6ada6` the link was usable after 4.71, 3.01 and 2.17 seconds. The first connection took 2.82 seconds before the browser sent its request. The first byte arrived after 3.22 seconds, already beyond the three-second action target. Mouse feedback on the mobile viewport took 201, 147 and 182 ms. A separate touch test found that some presses showed no change until release. The next profile measures an actual emulated touch.
+On `fe6ada6` the link was usable after 4.71, 3.01 and 2.17 seconds. The first connection took 2.82 seconds before the browser sent its request. The first byte arrived after 3.22 seconds, already beyond the three-second action target. Mouse feedback on the mobile viewport took 201, 147 and 182 ms. A separate touch test found that some presses showed no change until release. The follow-up profile uses touch input instead of a mouse on a mobile viewport.
+
+## Current production follow-up
+
+[Build e963c60](https://github.com/suyashcodemaster/vivera/commit/e963c602c2c0878e393b87b38e92589f5ae96a32) applies the pressed state immediately and clears it on release, pointer cancellation, leaving the target or leaving the page. The normal link continues to support keyboard activation. Nine focused Windows browser tests passed. [Linux CI](https://github.com/suyashcodemaster/vivera/actions/runs/52758273499) passed 20 unit, 21 Worker and 95 browser cases plus the load, build, budget and Wrangler dry-run checks. The four exclusions are the same two Chromium simulations on each other engine.
+
+Cloudflare Pages `d91d871f` and Worker `f53b8cc3-e809-4cf7-873d-597c31cf47b0` each passed all 15 read-only smoke checks. Both hosts returned Test Mode, closed doors, `PREVIEW`, 100 free seats, zero holds and zero bookings. The preview host blocked the API. All 348 static references resolved. The homepage now contains 13,478 compressed bytes of HTML, CSS and scripts including 942 bytes of JavaScript.
+
+Under the same 400 kb/s, 400 ms, 4× CPU profile, three local visits reached the link in 2.43, 2.09 and 2.02 seconds. The public visits reached it in 4.44, 3.48 and 1.94 seconds. Touch feedback took 13, 17 and 22 ms. All three reached the action before the artwork arrived. Layout shift was under 0.002 in each. **Two visits missed the three-second target.** The first connection completed in 2.82 seconds and its first byte arrived at 3.22 seconds. A second batch with resource timings reached the link in 2.23, 1.81 and 2.16 seconds. First bytes arrived at 0.47–0.53 seconds, the last blocking stylesheet completed at 1.47–1.66 seconds and the poster at 4.05–4.14 seconds. Overall four of six public visits met the loading target. All six met the 100 ms feedback target. These are synthetic measurements from one machine. Keep `npm run test:profile` separate from correctness tests and repeat on a representative venue connection.
 
 ## Controlled rehearsal still needed
 
