@@ -20,6 +20,10 @@ Vivera handles reserved seating for a concert at VIT Vellore’s Main Auditorium
 
 In a local load test, 100 simultaneous requests for F04 produced one hold and 99 conflicts. In a separate run with 500 buyers, 100 got seats and 400 joined the queue. Database checks found no duplicate seats, duplicate buyers or invalid admissions. [See the verification results](docs/verification.md).
 
+## Future scope
+
+The goal is to grow Vivera into a ticketing platform where any event organiser can publish events and set the seating capacity and layout for each venue. Interactive venue maps would let guests explore sections, compare seats and see how close they are to the stage before booking.
+
 ## Run locally
 
 Use Node.js 24.19.0. Local test accounts and simulated payments work without API keys.
