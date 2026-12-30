@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { bytesToBase64Url } from './limits.ts';
 import { COMMAND_TTL_MS, RECOVER_THROTTLE_MS } from '../src/shared/clock.ts';
 import type { AdminSearchView, Gate, OfflineEventDto, SalesState } from '../src/shared/contract.ts';
 import { seatToGate, seatToLabel } from '../src/shared/seat.ts';
@@ -178,6 +179,8 @@ function runMigrations(storage: { sql: SqlExec; transactionSync<T>(fn: () => T):
   });
 }
 
+export const REHEARSAL_NAME = 'vivera-provider-rehearsal-v1';
+
 export class ViveraEvent extends DurableObject<Env> {
   protected readonly stream: StreamHub;
   private alarmScheduleChain: Promise<void> = Promise.resolve();
@@ -185,10 +188,28 @@ export class ViveraEvent extends DurableObject<Env> {
   private lastRecoverAtByClaim = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env);
+    const rehearsal = ctx.id.name === REHEARSAL_NAME;
+    super(
+      ctx,
+      rehearsal
+        ? { ...env, ADMIN_UID: undefined, OFFLINE_GATES: 'false', PASS_KEY: undefined }
+        : env,
+    );
     this.stream = new StreamHub(ctx);
     ctx.blockConcurrencyWhile(async () => {
       runMigrations(ctx.storage);
+      if (rehearsal) {
+        // Never inherit the event signing key, staff privileges or admission state.
+        let key = await ctx.storage.get<string>('rehearsal-pass-key');
+        if (!key) {
+          key = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+          await ctx.storage.put('rehearsal-pass-key', key);
+        }
+        this.env.PASS_KEY = key;
+        ctx.storage.sql.exec(
+          "UPDATE config SET sales = 'OPEN', doors = 0 WHERE id = 1 AND sales = 'PREVIEW'",
+        );
+      }
       ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     });
   }
@@ -1167,9 +1188,36 @@ export class ViveraEvent extends DurableObject<Env> {
     });
   }
 
-  async rpcIngestWebhook(parsed: ParsedWebhook) {
+  async rpcRehearsalEvidence(uid: string) {
+    if (this.ctx.id.name !== REHEARSAL_NAME) throw new Error('Not a rehearsal');
+    return this.ctx.storage.sql
+      .exec<{ kind: string; count: number }>(
+        `SELECT i.kind, COUNT(*) AS count FROM inbox i
+       WHERE i.state != 'REVIEW' AND (
+         i.oid IN (SELECT o.oid FROM orders o JOIN claims c ON c.id=o.claim WHERE c.uid=?)
+         OR i.pid IN (SELECT p.pid FROM payments p JOIN claims c ON c.id=p.claim WHERE c.uid=?)
+       ) GROUP BY i.kind ORDER BY i.kind`,
+        uid,
+        uid,
+      )
+      .toArray();
+  }
+
+  async rpcIngestWebhook(parsed: ParsedWebhook, onlyKnown = false) {
     return this.rpc(async () => {
       const nowMs = this.nowMs();
+      if (
+        onlyKnown &&
+        !this.ctx.storage.sql
+          .exec(
+            'SELECT 1 FROM orders WHERE oid = ? UNION ALL SELECT 1 FROM payments WHERE pid = ? UNION ALL SELECT 1 FROM inbox WHERE eid = ? LIMIT 1',
+            parsed.oid,
+            parsed.pid,
+            parsed.eid,
+          )
+          .toArray().length
+      )
+        return null;
       const res = this.ctx.storage.transactionSync(() => {
         processDueClaimsInTx(this.ctx.storage.sql, nowMs, 20);
         return ingestWebhookInTx(this.ctx.storage.sql, parsed, nowMs);

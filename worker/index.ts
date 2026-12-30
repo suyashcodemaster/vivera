@@ -10,7 +10,7 @@ import {
 import { labelToSeat } from '../src/shared/seat.ts';
 import type { AdminSearchView, Gate, OfflineEventDto, SalesState } from '../src/shared/contract.ts';
 import type { Env, IdentityAdapter, VerifiedIdentity } from './db.ts';
-import { ViveraEvent } from './event.ts';
+import { REHEARSAL_NAME, ViveraEvent } from './event.ts';
 import { apiSecurityHeaders, HttpError, jsonErr, jsonOk, mapHttpError } from './headers.ts';
 import {
   buildSessionCookie,
@@ -29,6 +29,7 @@ import {
   readBytesBounded,
   readJsonBounded,
   readOptionalEmptyJson,
+  sha256Hex,
 } from './limits.ts';
 import { authenticateAndParseWebhook } from './webhook.ts';
 
@@ -157,8 +158,8 @@ const LoanReturnSchema = z
   })
   .strict();
 
-function getStub(env: Env): DurableObjectStub<ViveraEvent> {
-  const id = env.EVENT.idFromName(EVENT_OBJECT_NAME);
+function getStub(env: Env, name = EVENT_OBJECT_NAME): DurableObjectStub<ViveraEvent> {
+  const id = env.EVENT.idFromName(name);
   return env.EVENT.get(id, { locationHint: 'apac' }) as DurableObjectStub<ViveraEvent>;
 }
 
@@ -212,7 +213,15 @@ export async function handleApiRequest(
     url.origin === env.PUBLIC_ORIGIN ? env.PUBLIC_ORIGIN : env.APP_ORIGIN || url.origin;
   const identityFactory = deps?.createIdentity ?? defaultIdentity;
 
-  const stub = getStub(env);
+  // The opt-in cookie is only a routing hint. It never grants access. Requests
+  // marked for a closed rehearsal must not fall back to the public inventory.
+  const rehearsal =
+    path !== '/api/hooks/payments' &&
+    request.headers
+      .get('Cookie')
+      ?.split(';')
+      .some((part) => part.trim() === '__Host-vivera-rehearsal=1');
+  const stub = getStub(env, rehearsal ? REHEARSAL_NAME : EVENT_OBJECT_NAME);
 
   async function requireAuth(
     elevated = false,
@@ -243,6 +252,37 @@ export async function handleApiRequest(
   }
 
   try {
+    if (rehearsal) {
+      const deadline = Number(env.REHEARSAL_UNTIL_MS);
+      const deny = () => new HttpError('FORBIDDEN', 'Private rehearsal unavailable.', 403);
+      if (
+        !env.REHEARSAL_UID_SHA256 ||
+        !Number.isSafeInteger(deadline) ||
+        deadline <= nowMs ||
+        deadline - nowMs > 3_600_000 ||
+        !env.RAZORPAY_KEY_ID?.startsWith('rzp_test_') ||
+        path.startsWith('/api/admin/') ||
+        path.startsWith('/api/scans')
+      )
+        throw deny();
+      const token =
+        path === '/api/session' && method === 'POST'
+          ? extractBearerToken(request)
+          : extractSessionCookie(request);
+      const adapter = identityFactory(env);
+      if (!token || !adapter) throw new HttpError('UNAUTHORIZED', 'Sign in to rehearse.', 401);
+      const user = await adapter.verifyToken(token, nowMs);
+      if (user.uid === env.ADMIN_UID || (await sha256Hex(user.uid)) !== env.REHEARSAL_UID_SHA256)
+        throw deny();
+      if (path === '/api/rehearsal/evidence' && method === 'GET') {
+        return jsonOk(await stub.rpcRehearsalEvidence(user.uid), nowMs, 0);
+      }
+      if (path === '/api/availability' && method === 'GET') {
+        const out = await stub.rpcGetAvailability();
+        return jsonOk(out.data, out.nowMs, out.rev, 200, { 'Cache-Control': 'private, no-store' });
+      }
+    }
+
     // --- Public health ---
     if (method === 'GET' && path === '/api/health') {
       return jsonOk(
@@ -287,7 +327,14 @@ export async function handleApiRequest(
           try {
             const identity = await idAdapter.verifyToken(token, nowMs);
             internalUrl.searchParams.set('uid', identity.uid);
-            internalUrl.searchParams.set('exp', String(identity.expiresMs));
+            internalUrl.searchParams.set(
+              'exp',
+              String(
+                rehearsal
+                  ? Math.min(identity.expiresMs, Number(env.REHEARSAL_UNTIL_MS))
+                  : identity.expiresMs,
+              ),
+            );
           } catch {
             // Fall back to anonymous public seat stream when cookie is expired
           }
@@ -355,7 +402,14 @@ export async function handleApiRequest(
         env.RAZORPAY_WEBHOOK_SECRET,
         env.RAZORPAY_ACCOUNT_ID,
       );
-      await stub.rpcIngestWebhook(parsed);
+      // Both inventories use the same merchant. Keep late refunds routable
+      // after private access expires, and preserve normal orphan handling.
+      if (!(await stub.rpcIngestWebhook(parsed, true))) {
+        const privateEvent = getStub(env, REHEARSAL_NAME);
+        if (!(await privateEvent.rpcIngestWebhook(parsed, true))) {
+          await stub.rpcIngestWebhook(parsed);
+        }
+      }
       return new Response(null, {
         status: 204,
         headers: {
