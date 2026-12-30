@@ -10,6 +10,8 @@
     "test:unit": "vitest run --config vitest.config.ts",
     "test:worker": "vitest run --config vitest.worker.config.ts",
     "test:e2e": "playwright test --project=chromium",
+    "test:browsers": "playwright test",
+    "test:profile": "node scripts/profile.mjs",
     "test:load": "node scripts/load.mjs",
     "build": "node scripts/build.mjs",
     "budget": "node scripts/assert-budget.mjs",
@@ -34,7 +36,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@axe-core/playwright": "^4.14.1",
-    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/qrcode": "^1.5.6",

@@ -15,17 +15,19 @@ Requires Node `24.19.0` (see `.nvmrc`).
 
 ```sh
 npm ci
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run prepare:app
 npm run check
 npm run test:unit
 npm run test:worker
-npm run test:e2e
-npm run test:load -- --users 500 --concurrency 100
+npm run test:browsers
+npm run test:load -- --users 500 --concurrency 100 --seconds 60
 npm run build
 npm run budget
 npx wrangler deploy --dry-run --outdir .wrangler/check
 ```
+
+`npm run test:e2e` runs just Chromium. The full matrix uses an isolated HTTPS loopback server with a development certificate. The load test refuses remote hosts. Its optional `--seconds` argument adds 20 reads per second after sellout and admission races. `npm run test:profile` measures three cold, read-only Chromium visits to the public homepage on a throttled mobile connection.
 
 Run `npm run dev` to start the isolated loopback fixture harness on `http://127.0.0.1:8787` (never included in production builds).
 

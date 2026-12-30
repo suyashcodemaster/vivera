@@ -13,6 +13,9 @@ function getArg(name, fallback) {
 
 const usersCount = Number(getArg('--users', '500'));
 const concurrency = Number(getArg('--concurrency', '100'));
+const soakSeconds = Number(getArg('--seconds', '0'));
+if (!Number.isInteger(soakSeconds) || soakSeconds < 0 || soakSeconds > 3600)
+  throw new Error('Use 0–3600 seconds of loopback traffic');
 const host = getArg('--host', '127.0.0.1');
 const port = Number(getArg('--port', '8791'));
 
@@ -240,9 +243,80 @@ async function scenario2FullSellout(sessions) {
   console.log(
     `[load] Scenario 2 complete: confirmed=${confirmed}, tickets=${endInv.ticketsCount}, grossPaise=${endInv.grossPaise}, remainingWaiting=${endInv.waitingCount}`,
   );
-  if (endInv.ticketsCount !== 100 || endInv.grossPaise !== 1_990_000 || endInv.waitingCount !== 0) {
+  if (
+    confirmed !== 100 ||
+    endInv.ticketsCount !== 100 ||
+    endInv.grossPaise !== 1_990_000 ||
+    endInv.waitingCount !== 0
+  ) {
     throw new Error('Final sellout invariants did not match 100 tickets / ₹19,900 / 0 waiting');
   }
+  // Simulate two gate teams. Every issued QR is presented twice at its own gate.
+  const gates = await Promise.all([loginUser('u-gate1'), loginUser('u-gate2')]);
+  const scans = [];
+  await runPool(winners, 5, async (buyer) => {
+    const reply = await fetch(BASE + '/api/ticket', { headers: { Cookie: buyer.cookie } });
+    const { qr, gate } = (await reply.json()).data;
+    const pair = await Promise.all(
+      [0, 1].map(async () => {
+        const start = performance.now();
+        const result = await fetch(BASE + '/api/scans', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Vivera': '1',
+            Origin: BASE,
+            Cookie: gates[gate - 1],
+          },
+          body: JSON.stringify({ eid: crypto.randomUUID(), gate, qr }),
+        });
+        const body = await result.json();
+        scans.push(performance.now() - start);
+        return body.data?.result;
+      }),
+    );
+    if (pair.sort().join(',') !== 'ADMIT,ALREADY')
+      throw new Error('Expected exactly one admission per pass');
+  });
+  console.log(
+    '[load] 200 gate scans, 100 admissions, 100 repeat blocks. p95=' + percentile(scans, 95) + 'ms',
+  );
+  await checkInvariants('after-two-gates');
+}
+
+// Twenty staggered reads per second, split across public and personalized
+// views. Check the full SQLite invariants again after the sustained interval.
+async function sustain(sessions) {
+  const times = [];
+  const start = performance.now();
+  for (let second = 0; second < soakSeconds; second++) {
+    await Promise.all(
+      Array.from({ length: 20 }, async (_, i) => {
+        const slot = second * 20 + i;
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.max(0, start + slot * 50 - performance.now())),
+        );
+        const t0 = performance.now();
+        const res = await fetch(BASE + (slot % 2 === 0 ? '/api/availability' : '/api/me'), {
+          headers: { Cookie: sessions[slot % sessions.length].cookie },
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!res.ok || !(await res.json()).data)
+          throw new Error('Read failed during soak at request ' + slot);
+        times.push(performance.now() - t0);
+      }),
+    );
+  }
+  console.log(
+    '[load] ' +
+      times.length +
+      ' sustained reads in ' +
+      Math.round((performance.now() - start) / 1000) +
+      's. p95=' +
+      percentile(times, 95) +
+      'ms',
+  );
+  await checkInvariants('after-sustained-reads');
 }
 
 async function main() {
@@ -251,7 +325,8 @@ async function main() {
     [path.join(ROOT, 'scripts', 'local-server.mjs'), '--port', String(port), '--no-build'],
     { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] },
   );
-  proc.stderr.on('data', () => {});
+  proc.stdout.resume();
+  proc.stderr.resume();
   try {
     await waitForServer();
     console.log(`[load] Seeding ${usersCount} verified local sessions...`);
@@ -262,6 +337,7 @@ async function main() {
     }));
     await scenario1F04Storm(sessions);
     await scenario2FullSellout(sessions);
+    if (soakSeconds) await sustain(sessions);
     console.log('[load] ALL LOAD SCENARIOS PASSED.');
   } finally {
     proc.kill('SIGTERM');

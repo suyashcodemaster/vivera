@@ -2,7 +2,7 @@
 
 [Explore the concert](https://vivera.pages.dev) · [Preview seat F04](https://vivera.pages.dev/seats?seat=F04) · [Open your pass](https://vivera.pages.dev/ticket)
 
-Vivera handles reserved seating for a concert at VIT Vellore’s Main Auditorium, from picking a ₹199 seat to scanning a pass at the door. Razorpay runs in **Test Mode**. No real money changes hands.
+Vivera handles reserved seating for a 100-seat concert, from picking a ₹199 seat to scanning a pass at the door. Razorpay runs in **Test Mode**. No real money changes hands.
 
 ## From the poster to the front door
 
@@ -14,7 +14,7 @@ Vivera handles reserved seating for a concert at VIT Vellore’s Main Auditorium
 
 **Recover from an interrupted payment.** Firebase ties the booking to a verified account. Retrying checkout reuses the original order. If a hold expires while payment is uncertain, Vivera pauses further payment attempts for up to 90 seconds while it checks for confirmation from Razorpay.
 
-**Check in once.** Guests can save their QR pass as an image. The [gate scanner](https://vivera.pages.dev/scan) checks the assigned entrance and flags repeat scans. In [Operations](https://vivera.pages.dev/ops), organizers can monitor holds, bookings and admissions, assign staff and reconcile payments.
+**Check in once.** Guests can save their QR pass as an image. The [gate scanner](https://vivera.pages.dev/scan) checks the assigned entrance and flags repeat scans. In [Operations](https://vivera.pages.dev/ops), organizers can monitor holds, bookings and admissions, assign staff, settle entry disputes and reconcile payments. A dedicated gate phone can also take exclusive responsibility for its entrance during an outage, then sync its signed scan history. This mode stays off until the organizer rehearses it.
 
 ## Testing the booking rules
 

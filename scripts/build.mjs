@@ -164,7 +164,12 @@ function writeHeaders() {
     '',
   ].join('\n');
 
-  fs.writeFileSync(path.join(DIST, '_headers'), headers, 'utf8');
+  // Advertise the two render-blocking stylesheets before parsing the poster.
+  // Keep release-specific asset hashes out of the reusable public template.
+  const styles = collectAssetsForHtml('index.html').css;
+  const hints = styles.map((href) => '<' + href + '>; rel=preload; as=style').join(', ');
+  const output = hints ? headers + '\n/\n  Link: ' + hints + '\n' : headers;
+  fs.writeFileSync(path.join(DIST, '_headers'), output, 'utf8');
   if (!localFlag) fs.writeFileSync(path.join(ROOT, 'public', '_headers'), headers, 'utf8');
   console.log('[build] Wrote route headers for', path.basename(DIST));
 }

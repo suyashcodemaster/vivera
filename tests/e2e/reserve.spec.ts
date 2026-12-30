@@ -52,7 +52,7 @@ test.describe('two-context F04 race and checkout hold', () => {
       return { status: r.status, body: await r.json() };
     });
     expect(raceRes.status).toBe(409);
-    expect(raceRes.body.error.code).toBe('SEAT_TAKEN');
+    expect(raceRes.body).toMatchObject({ error: { code: 'SEAT_TAKEN' } });
 
     await ctxA.close();
     await ctxB.close();

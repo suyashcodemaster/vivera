@@ -118,6 +118,36 @@ await check('Concert poster, seat map link and calendar', async () => {
     throw new Error('Missing calendar');
 });
 
+await check(
+  'Offline scanner shell matches the Worker and contains only local public assets',
+  async () => {
+    const health = await (await fetch(origin + '/api/health')).json();
+    const sw = await fetch(origin + '/scan-sw.js');
+    if (!sw.ok || !sw.headers.get('content-type')?.includes('javascript'))
+      throw new Error('Missing scanner service worker');
+    const code = await sw.text();
+    if (!code.includes("'vivera-scan-" + health.data.build + "'"))
+      throw new Error('Worker and scanner build IDs differ');
+    const list = JSON.parse(code.match(/const ALLOWLIST = (\[.*?\]);/)?.[1] ?? '[]');
+    if (!list.includes('/scan') || !list.some((path) => path.includes('decoder.worker')))
+      throw new Error('Missing scanner or camera decoder');
+    await Promise.all(
+      list.map(async (path) => {
+        if (!/^\/(?:scan|favicon\.svg|(?:_astro|fonts)\/[a-zA-Z0-9._-]+)$/.test(path))
+          throw new Error('Unexpected route in precache');
+        const asset = await fetch(origin + path);
+        if (
+          !asset.ok ||
+          asset.redirected ||
+          (path !== '/scan' && asset.headers.get('content-type')?.includes('text/html'))
+        )
+          throw new Error('Missing scanner asset ' + path);
+        await asset.arrayBuffer();
+      }),
+    );
+  },
+);
+
 const failed = checks.filter((c) => !c.ok);
 if (failed.length > 0) {
   console.error(`[smoke] ${failed.length} check(s) failed.`);

@@ -19,10 +19,12 @@ test.describe('gate scan admit and repeat blocking', () => {
     await bPage.getByRole('button', { name: /Pay ₹199/i }).click();
     await bPage.getByRole('button', { name: /Simulate captured ₹199/i }).click();
     await bPage.waitForURL((u) => u.pathname === '/ticket');
-    const qr = await bPage.evaluate(async () => {
-      const r = await fetch('/api/ticket');
-      return (await r.json()).data.qr as string;
-    });
+    const ticket = await bPage.request.get('/api/ticket');
+    expect(ticket.ok()).toBe(true);
+    const {
+      data: { qr },
+    } = await ticket.json();
+    expect(qr).toEqual(expect.any(String));
     await buyerCtx.close();
 
     // Gate 2 volunteer scans twice
