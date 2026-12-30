@@ -1,4 +1,5 @@
-import { env, runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { runInDurableObject } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { holdSeatInTx, processDueClaimsInTx } from '../../worker/inventory.ts';
 import { applyProviderEvidenceInTx } from '../../worker/payments.ts';
@@ -205,10 +206,29 @@ describe('worker DO payments, ambiguous order creation, webhook proofs, and refu
     });
   });
 
-  it('rejects forged webhook signatures and invalid amounts', async () => {
+  it('rejects forged webhook signatures and flags a different provider account', async () => {
     const body = new TextEncoder().encode(JSON.stringify({ event: 'payment.captured' }));
     await expect(
       authenticateAndParseWebhook(body, '00'.repeat(32), 'evt_bad', 'real-secret', undefined),
     ).rejects.toThrow(/signature/i);
+    const raw = new TextEncoder().encode(
+      JSON.stringify({ event: 'payment.captured', account_id: 'acc_other' }),
+    );
+    const parsed = await authenticateAndParseWebhook(
+      raw,
+      await signHmacHex('local', raw),
+      'evt_foreign',
+      'local',
+      'acc_expected',
+    );
+    expect(parsed.kind).toBe('FOREIGN_ACCOUNT:payment.captured');
+    const missing = await authenticateAndParseWebhook(
+      body,
+      await signHmacHex('local', body),
+      'evt_missing',
+      'local',
+      'acc_expected',
+    );
+    expect(missing.kind).toBe('FOREIGN_ACCOUNT:payment.captured');
   });
 });

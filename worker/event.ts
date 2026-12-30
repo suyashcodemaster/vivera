@@ -219,7 +219,11 @@ export class ViveraEvent extends DurableObject<Env> {
     };
   }
 
-  private async ensureAlarm(nowMs: number, forceEarlierMs?: number): Promise<void> {
+  private async ensureAlarm(
+    nowMs: number,
+    forceEarlierMs?: number,
+    rescueMs?: number,
+  ): Promise<void> {
     this.alarmScheduleChain = this.alarmScheduleChain
       .catch(() => {})
       .then(async () => {
@@ -239,6 +243,7 @@ export class ViveraEvent extends DurableObject<Env> {
         const current = await this.ctx.storage.getAlarm();
         if (
           current === null ||
+          current === rescueMs ||
           clamped < current ||
           (this.lastAlarmTarget !== null && current !== this.lastAlarmTarget)
         ) {
@@ -482,7 +487,9 @@ export class ViveraEvent extends DurableObject<Env> {
       }
 
       const endNow = this.nowMs();
-      await this.ensureAlarm(endNow, due.remainingDue ? endNow + 100 : undefined);
+      // Replace our crash-recovery wake with the actual next deadline. A
+      // successful pass should not wake every 30 seconds for a 72-hour job.
+      await this.ensureAlarm(endNow, due.remainingDue ? endNow + 100 : undefined, nowMs + 30_000);
       // Clear rescue alarm if no future work remains
       const next = computeNextAlarmMs(this.ctx.storage.sql, endNow);
       if (next === null && !due.remainingDue && !this.stream.needsDeferredBroadcast()) {
@@ -1582,6 +1589,7 @@ export class ViveraEvent extends DurableObject<Env> {
         this.ctx.storage.sql,
         this.env.PASS_KEY,
         loanId,
+        uid,
         input,
         nowMs,
       );

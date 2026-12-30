@@ -138,7 +138,8 @@ async function prepareShell() {
     !navigator.mediaDevices?.getUserMedia ||
     !navigator.locks ||
     !navigator.serviceWorker ||
-    !navigator.storage?.persist
+    !navigator.storage?.persist ||
+    !navigator.storage.persisted
   )
     throw new Error(
       'Use a dedicated device with HTTPS, camera, persistent storage and browser locks.',
@@ -245,6 +246,10 @@ export async function enrollOfflineLoan(gate: Gate, supervisorPin: string): Prom
   let draft = await getSetup();
   if (!draft) {
     if (!/^\d{6,12}$/.test(supervisorPin)) throw new Error('Choose a 6–12 digit supervisor PIN.');
+    for (const name of ['members', 'used', 'outbox']) {
+      if (await db.count(name))
+        throw new Error('Existing scan records found. Contact the supervisor.');
+    }
     await prepareShell();
     const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, [
       'sign',
@@ -339,6 +344,7 @@ export async function enrollOfflineLoan(gate: Gate, supervisorPin: string): Prom
   });
   if (
     (await tx.objectStore('meta').count()) ||
+    (await tx.objectStore('members').count()) ||
     (await tx.objectStore('used').count()) ||
     (await tx.objectStore('outbox').count())
   )
@@ -363,6 +369,8 @@ export async function runWithSingleTabLock<T>(fn: () => Promise<T>): Promise<T> 
 export async function redeemOfflineQr(
   qr: string,
 ): Promise<{ result: ScanResult; seat?: string; gate?: Gate; seq: number }> {
+  if (!(await navigator.storage?.persisted?.()))
+    throw new Error('Persistent storage lost. Stop and contact the supervisor.');
   const digest = await sha256Base64Url(qr);
   const parsed = parseCanonicalQr(qr);
   const wallMs = Date.now();

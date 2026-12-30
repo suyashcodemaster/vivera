@@ -99,7 +99,7 @@ export async function authenticateAndParseWebhook(
   const eid = missingEventId ? `nodigest:${digest}` : cleanEid;
 
   // Note: account mismatch is handled during durable persistence (quarantined without mutating/refunding another project)
-  if (expectedAccountId && accountId && accountId !== expectedAccountId) {
+  if (expectedAccountId && accountId !== expectedAccountId) {
     return {
       eid,
       missingEventId,

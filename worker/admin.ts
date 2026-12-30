@@ -141,6 +141,9 @@ export function getAdminOverviewInTx(sql: SqlExec, nowMs: number): AdminOverview
     confirmed: validTickets,
     blockedResale,
     admitted,
+    reportedPassages: sql
+      .exec<{ n: number }>("SELECT COUNT(*) AS n FROM scans WHERE decision='ADMIT'")
+      .one().n,
     gross,
     refunded,
     net: gross - refunded,

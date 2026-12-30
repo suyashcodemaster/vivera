@@ -215,6 +215,7 @@ export async function getManifestForLoan(
   sql: SqlExec,
   passKey: string | undefined,
   loanId: string,
+  adminUid: string,
   input: { nonce: string; issuedMs: number; signature: string },
   nowMs: number,
 ): Promise<OfflineManifestDto> {
@@ -233,6 +234,8 @@ export async function getManifestForLoan(
   if (loan.returned_ms !== null) {
     throw new HttpError('LOAN_CONFLICT', 'This loan has already been returned.', 409);
   }
+  if (loan.uid !== adminUid)
+    throw new HttpError('FORBIDDEN', 'Sign in as the organizer who enrolled this device.', 403);
   if (Math.abs(nowMs - input.issuedMs) > MAX_CLOCK_SKEW_MS) {
     throw new HttpError('FORBIDDEN', 'Device clock skew exceeds 60 seconds.', 403);
   }
@@ -260,6 +263,12 @@ export async function getManifestForLoan(
     });
   }
 
+  // Signing the list yields to other requests. A completed return must win.
+  const current = sql
+    .exec<{ returned_ms: number | null }>('SELECT returned_ms FROM loans WHERE id=?', loanId)
+    .toArray()[0];
+  if (current?.returned_ms !== null)
+    throw new HttpError('LOAN_CONFLICT', 'This loan has already been returned.', 409);
   return {
     loanId: loan.id,
     gate: loan.gate === 1 ? 1 : 2,

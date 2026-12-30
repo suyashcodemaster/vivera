@@ -1,4 +1,5 @@
-import { env, runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { runInDurableObject } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { processDeskRedeem, processQrScan } from '../../worker/gate.ts';
 import { holdSeatInTx } from '../../worker/inventory.ts';

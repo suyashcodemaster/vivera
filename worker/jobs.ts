@@ -108,6 +108,14 @@ export function computeNextAlarmMs(sql: SqlExec, nowMs: number): number | null {
     times.push(nextChecking.u + VERIFY_WINDOW_MS);
   }
 
+  // Logical expiry is enforced on every command lookup. Batch physical
+  // cleanup by hour using the expiry index, and drain overflows in later passes.
+  const expiry = sql
+    .exec<{ t: number | null }>('SELECT MIN(expires_ms) AS t FROM commands')
+    .one().t;
+  if (expiry !== null)
+    times.push(expiry <= nowMs ? nowMs : Math.ceil(expiry / 3_600_000) * 3_600_000);
+
   if (times.length === 0) return null;
   const earliest = Math.min(...times);
   return Math.max(nowMs + 50, earliest);

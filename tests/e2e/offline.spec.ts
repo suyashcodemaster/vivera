@@ -41,6 +41,10 @@ test('offline shift survives reload and a second tab, rejects re-entry, syncs an
   await context.addInitScript(() => {
     // Only the OS persistence grant and camera hardware are simulated.
     Object.defineProperty(navigator.storage, 'persist', { value: async () => true });
+    Object.defineProperty(navigator.storage, 'persisted', {
+      value: async () => true,
+      configurable: true,
+    });
     navigator.mediaDevices.getUserMedia = async () =>
       document.createElement('canvas').captureStream();
   });
@@ -84,6 +88,9 @@ test('offline shift survives reload and a second tab, rejects re-entry, syncs an
   await page.locator('#unlock-pin').fill('000000');
   await page.getByRole('button', { name: 'Unlock scanner' }).click();
   await expect(page.getByText(/Incorrect PIN/)).toBeVisible();
+  await page.locator('#unlock-pin').fill('741852');
+  await page.getByRole('button', { name: 'Unlock scanner' }).click();
+  await expect(page.getByText(/Try again in/)).toBeVisible();
   await page.waitForTimeout(1100);
   await unlock();
   await present(page, pass.qr, 'ADMIT');
@@ -92,6 +99,24 @@ test('offline shift survives reload and a second tab, rejects re-entry, syncs an
   await present(page, pass.qr, 'ALREADY USED');
   await page.getByText('Lock scanner').click();
   await expect(page.getByText('2 awaiting sync')).toBeVisible();
+  await unlock();
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.storage, 'persisted', { value: async () => false }),
+  );
+  await page.getByLabel(/Manual QR code/).fill(pass.qr);
+  await page.getByRole('button', { name: 'Verify code' }).click();
+  await expect(page.getByText(/Persistent storage lost/)).toBeVisible();
+  await expect(page.locator('.scan-verdict')).toHaveCount(0);
+  await page.reload();
+  await page.locator('#unlock-pin').fill('741852');
+  await page.evaluate(() => {
+    const now = Date.now();
+    Date.now = () => now + 4 * 3_600_000;
+  });
+  await page.getByRole('button', { name: 'Unlock scanner' }).click();
+  await expect(page.getByText(/Shift expired/).first()).toBeVisible();
+  await expect(page.locator('#manual-qr')).toHaveCount(0);
+
   await context.setOffline(false);
   await signIn(page, 'u-admin');
   await page.reload();
@@ -120,6 +145,7 @@ test('offline shift survives reload and a second tab, rejects re-entry, syncs an
   const res = await page.request.get('/api/admin/overview');
   const { data } = await res.json();
   expect(data.admitted).toBe(1);
+  expect(data.reportedPassages).toBe(1);
   expect(data.loans.filter((l: { returnedMs: number | null }) => !l.returnedMs)).toHaveLength(0);
   await signIn(page, 'u-gate2');
   await page.reload();

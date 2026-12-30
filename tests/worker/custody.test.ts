@@ -1,5 +1,6 @@
 import canonicalize from 'canonicalize';
-import { env, runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { runInDurableObject } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { updateSettingsInTx } from '../../worker/admin.ts';
 import {
@@ -138,11 +139,63 @@ describe('worker DO dedicated offline scanner custody mode', () => {
         storage.sql,
         passKey,
         loan.loanId,
+        'u-admin',
         { nonce, issuedMs: now, signature: manSig },
         now,
       );
+      await expect(
+        getManifestForLoan(
+          storage.sql,
+          passKey,
+          loan.loanId,
+          'other-admin',
+          { nonce, issuedMs: now, signature: manSig },
+          now,
+        ),
+      ).rejects.toThrow(/organizer/i);
       expect(man.items.length).toBe(1);
       expect(man.items[0].ticketId).toBe(ticket.id);
+
+      for (const skew of [-90_000, 90_000]) {
+        await expect(
+          getManifestForLoan(
+            storage.sql,
+            passKey,
+            loan.loanId,
+            'u-admin',
+            { nonce, issuedMs: now, signature: manSig },
+            now + skew,
+          ),
+        ).rejects.toThrow(/skew/i);
+      }
+
+      // A separately assigned gate must never get a copy of this pass.
+      const second = createLoanInTx(storage.sql, {
+        offlineEnabled: true,
+        loanId: crypto.randomUUID(),
+        adminUid: 'u-admin',
+        gate: 1,
+        deviceKeyJson: pubJson,
+        nowMs: now,
+      });
+      const otherSig = await signTuple(pair.privateKey, [1, 'manifest', second.loanId, nonce, now]);
+      const other = await getManifestForLoan(
+        storage.sql,
+        passKey,
+        second.loanId,
+        'u-admin',
+        { nonce, issuedMs: now, signature: otherSig },
+        now,
+      );
+      expect(other.items).toHaveLength(0);
+      const empty = await signTuple(pair.privateKey, [1, 'return', second.loanId, 0]);
+      await returnLoan(
+        storage,
+        second.loanId,
+        'u-admin',
+        { finalSeq: 0, signature: empty },
+        now + 1,
+      );
 
       // Gap event (seq 2 before seq 1) stops at ack=0 and opens conflict case
       const gapEvent = {
@@ -171,6 +224,26 @@ describe('worker DO dedicated offline scanner custody mode', () => {
       // Contiguous event (seq 1) succeeds and is idempotent on replay
       const ev1 = { ...gapEvent, seq: 1 };
       const syncSig = await signTuple(pair.privateKey, [1, 'sync', loan.loanId, 1, [ev1]]);
+      await expect(
+        syncLoanEvents(
+          storage,
+          loan.loanId,
+          'other-admin',
+          { from: 1, events: [ev1], signature: syncSig },
+          now + 6000,
+        ),
+      ).rejects.toThrow(/organizer/i);
+      await expect(
+        syncLoanEvents(
+          storage,
+          loan.loanId,
+          'u-admin',
+          { from: 1, events: [{ ...ev1, wallMs: now + 9 }], signature: syncSig },
+          now + 6000,
+        ),
+      ).rejects.toThrow(/signature/i);
+      // Partial refund after freeze must preserve the physical passage and open a case.
+      storage.sql.exec("UPDATE payments SET refunded=100 WHERE pid='pay_o1'");
       const syncRes = await syncLoanEvents(
         storage,
         loan.loanId,
@@ -178,7 +251,8 @@ describe('worker DO dedicated offline scanner custody mode', () => {
         { from: 1, events: [ev1], signature: syncSig },
         now + 6000,
       );
-      expect(syncRes.data.ack).toBe(1);
+      expect(syncRes.data).toMatchObject({ ack: 1, conflicts: 1 });
+      expect(storage.sql.exec('SELECT count(*) AS n FROM admissions').one().n).toBe(1);
       const replayRes = await syncLoanEvents(
         storage,
         loan.loanId,
@@ -209,6 +283,24 @@ describe('worker DO dedicated offline scanner custody mode', () => {
         now + 9000,
       );
       expect(ret.ack).toBe(1);
+      expect(
+        await returnLoan(
+          storage,
+          loan.loanId,
+          'u-admin',
+          { finalSeq: 1, signature: retSig },
+          now + 11000,
+        ),
+      ).toEqual(ret);
+      await expect(
+        syncLoanEvents(
+          storage,
+          loan.loanId,
+          'u-admin',
+          { from: 1, events: [ev1], signature: syncSig },
+          now + 12000,
+        ),
+      ).rejects.toThrow(/returned/i);
 
       expect(checkSqlInvariants(storage.sql).ok).toBe(true);
     });

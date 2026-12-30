@@ -1,4 +1,5 @@
-import { env, runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { runInDurableObject } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exportAdminCsvInTx, setStaffGateInTx, updateSettingsInTx } from '../../worker/admin.ts';
 import { holdSeatInTx } from '../../worker/inventory.ts';

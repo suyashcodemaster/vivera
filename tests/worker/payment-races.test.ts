@@ -1,4 +1,5 @@
-import { env, runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { holdSeatInTx, processDueClaimsInTx } from '../../worker/inventory.ts';
 import {
@@ -52,6 +53,42 @@ async function scenario(
   });
 }
 describe('payment concurrency and deadline recovery', () => {
+  it('quarantines captured payments for another amount or currency without issuing a pass', () =>
+    scenario(async (storage, gw, id, clock) => {
+      await runOrderCreationJob(storage, gw, id, start);
+      const orderId = [...gw.orders.keys()][0];
+      gw.recordPayment({ orderId, status: 'captured', amount: 19899 });
+      gw.recordPayment({ orderId, status: 'captured', currency: 'USD' });
+      await runVerifyOrRecheckJob(storage, gw, id, () => clock.ms);
+      expect(
+        storage.sql.exec("SELECT COUNT(*) AS n FROM cases WHERE kind='PAYMENT_MISMATCH'").one().n,
+      ).toBe(2);
+      expect(storage.sql.exec('SELECT COUNT(*) AS n FROM tickets').one().n).toBe(0);
+      expect(storage.sql.exec('SELECT COUNT(*) AS n FROM refunds').one().n).toBe(0);
+    }));
+  it('retries a rejected 429 but never blindly repeats an ambiguous server failure', () =>
+    scenario(async (storage, gw, id) => {
+      gw.failNextCreateOrder = '429';
+      expect((await runOrderCreationJob(storage, gw, id, start)).done).toBe(false);
+      expect(storage.sql.exec('SELECT state FROM orders').one().state).toBe('CREATING');
+      gw.failNextCreateOrder = '500';
+      await runOrderCreationJob(storage, gw, id, start + 1000);
+      expect(storage.sql.exec('SELECT state FROM orders').one().state).toBe('UNKNOWN');
+      await runOrderCreationJob(storage, gw, id, start + 2000);
+      expect(gw.orders.size).toBe(0);
+    }));
+  it('quarantines an order response for a different receipt', () =>
+    scenario(async (storage, gw, id) => {
+      const real = gw.createOrder.bind(gw);
+      gw.createOrder = async (params) => ({ ...(await real(params)), receipt: 'other_receipt' });
+      await runOrderCreationJob(storage, gw, id, start);
+      expect(storage.sql.exec('SELECT state,oid FROM orders').one()).toMatchObject({
+        state: 'REVIEW',
+        oid: null,
+      });
+      await runOrderCreationJob(storage, gw, id, start + 1);
+      expect(gw.orders.size).toBe(1);
+    }));
   it('overlapping order dispatches create only one provider order', () =>
     scenario(async (storage, gw, id) => {
       await Promise.all([

@@ -175,6 +175,17 @@ export default {
         });
       }
 
+      if (request.method === 'POST' && url.pathname === '/__local/refund') {
+        const { paymentId, amount } = await request.json<{ paymentId: string; amount: number }>();
+        const refund = await sharedGateway.createRefund({
+          paymentId,
+          amount,
+          receipt: 'local-refund',
+          idempotencyKey: crypto.randomUUID(),
+        });
+        return Response.json({ id: refund.id });
+      }
+
       if (request.method === 'POST' && url.pathname === '/__local/reset') {
         await stub.localReset();
         return new Response(JSON.stringify({ ok: true }), {

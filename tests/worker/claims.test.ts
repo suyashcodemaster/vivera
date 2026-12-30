@@ -1,4 +1,5 @@
-import { env, runInDurableObject } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { runInDurableObject } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { holdSeatInTx, processDueClaimsInTx } from '../../worker/inventory.ts';
 import { joinQueueInTx, leaveQueueInTx } from '../../worker/queue.ts';
@@ -17,7 +18,7 @@ describe('worker DO claims, queue fairness, and cooldown', () => {
 
   it('allows only one winner on F04 and prevents duplicate active claims per UID', async () => {
     const stub = getStub();
-    await runInDurableObject(stub, async (instance, state) => {
+    await runInDurableObject(stub, async (_instance, state) => {
       const sql = state.storage.sql;
       const now = 1_700_000_000_000;
       sql.exec(

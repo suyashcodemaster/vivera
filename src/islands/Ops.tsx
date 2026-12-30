@@ -442,8 +442,11 @@ export function Ops() {
             <div class="ops-stat-val">{overview.waiting}</div>
           </div>
           <div class="ops-stat">
-            <div class="ops-stat-label">Admitted</div>
+            <div class="ops-stat-label">Unique admissions</div>
             <div class="ops-stat-val">{overview.admitted}</div>
+            {overview.reportedPassages !== undefined && (
+              <small>{overview.reportedPassages} reported passages · Exits untracked</small>
+            )}
           </div>
           <div class="ops-stat">
             <div class="ops-stat-label">Gross / Refunded</div>

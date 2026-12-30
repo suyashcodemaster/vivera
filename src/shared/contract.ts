@@ -220,6 +220,7 @@ export interface AdminOverviewDto {
   confirmed: number;
   blockedResale: number;
   admitted: number;
+  reportedPassages?: number;
   gross: number;
   refunded: number;
   net: number;
