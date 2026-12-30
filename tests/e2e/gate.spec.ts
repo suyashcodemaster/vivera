@@ -12,7 +12,7 @@ test.describe('gate scan admit and repeat blocking', () => {
     await bPage.goto('/login?next=/seats');
     await bPage.getByRole('button', { name: /VIT Student A/i }).click();
     await bPage.waitForURL((u) => u.pathname === '/seats');
-    await bPage.goto('/seats?seat=F04');
+    await bPage.getByRole('button', { name: 'F04, available, Gate 2' }).click();
     await expect(bPage.getByRole('button', { name: /Hold F04 for 5 min/i })).toBeEnabled();
     await bPage.getByRole('button', { name: /Hold F04 for 5 min/i }).click();
     await bPage.waitForURL((u) => u.pathname === '/checkout');

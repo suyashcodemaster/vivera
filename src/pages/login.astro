@@ -1,6 +1,7 @@
 ---
 import SeatPrint from '../components/SeatPrint.astro';
 import Icon from '../components/Icon.astro';
+import AppLoading from '../components/AppLoading.astro';
 import Shell from '../layouts/Shell.astro';
 import '../styles/booking.css';
 ---
@@ -28,7 +29,9 @@ import '../styles/booking.css';
         </p>
       </div>
       <div id="login-root">
-        <div class="skeleton" aria-busy="true" style="min-height:260px"></div>
+        <AppLoading height={260} name="sign-in">
+          Check your connection and try again.
+        </AppLoading>
       </div>
     </div>
   </section>

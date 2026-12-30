@@ -1,4 +1,5 @@
 ---
+import AppLoading from '../components/AppLoading.astro';
 import Shell from '../layouts/Shell.astro';
 import '../styles/scan.css';
 ---
@@ -13,7 +14,10 @@ import '../styles/scan.css';
   <div class="scan-wrap">
     <h1 class="sr-only">Vivera gate pass scanner</h1>
     <div id="scan-root">
-      <div class="skeleton" aria-busy="true" style="min-height:360px"></div>
+      <AppLoading height={360} name="the gate scanner">
+        Pause entry. Reload in this tab on the same phone. Keep all site data and check any
+        unresolved scan before admitting another guest.
+      </AppLoading>
     </div>
   </div>
 

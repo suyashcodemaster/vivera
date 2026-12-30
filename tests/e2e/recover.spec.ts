@@ -52,7 +52,7 @@ test.describe('payment failure, retry, and pass generation', () => {
     await page.goto('/login?next=/seats');
     await page.getByRole('button', { name: /VIT Student A/i }).click();
     await page.waitForURL((u) => u.pathname === '/seats');
-    await page.goto('/seats?seat=F04');
+    await page.getByRole('button', { name: 'F04, available, Gate 2' }).click();
 
     await expect(page.getByRole('button', { name: /Hold F04 for 5 min/i })).toBeEnabled();
     await page.getByRole('button', { name: /Hold F04 for 5 min/i }).click();

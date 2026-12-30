@@ -1,4 +1,5 @@
 ---
+import AppLoading from '../components/AppLoading.astro';
 import Shell from '../layouts/Shell.astro';
 import '../styles/ops.css';
 ---
@@ -13,7 +14,9 @@ import '../styles/ops.css';
   <section class="container ops-wrap stack-4">
     <h1 class="task-title">Ledger & Operations</h1>
     <div id="ops-root">
-      <div class="skeleton" aria-busy="true" style="min-height:360px"></div>
+      <AppLoading height={360} name="operations">
+        Reconnect to check the latest totals before making changes.
+      </AppLoading>
     </div>
   </section>
 

@@ -16,12 +16,12 @@ test.describe('two-context F04 race and checkout hold', () => {
     await pageA.goto('/login?next=/seats');
     await pageA.getByRole('button', { name: /VIT Student A/i }).click();
     await pageA.waitForURL((u) => u.pathname === '/seats');
-    await pageA.goto('/seats?seat=F04');
+    await pageA.getByRole('button', { name: 'F04, available, Gate 2' }).click();
 
     await pageB.goto('/login?next=/seats');
     await pageB.getByRole('button', { name: /VIT Student B/i }).click();
     await pageB.waitForURL((u) => u.pathname === '/seats');
-    await pageB.goto('/seats?seat=F04');
+    await pageB.getByRole('button', { name: 'F04, available, Gate 2' }).click();
 
     await expect(pageA.getByRole('button', { name: /Hold F04 for 5 min/i })).toBeEnabled();
     await expect(pageB.getByRole('button', { name: /Hold F04 for 5 min/i })).toBeEnabled();

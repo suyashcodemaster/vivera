@@ -157,3 +157,16 @@ test('poster motion pauses and pointer lighting leaves seat targets in place', a
   await seat.click();
   await expect(page.locator('.selected-readout')).toHaveText('F04');
 });
+
+test('a failed seat script has a working retry that keeps the chosen seat', async ({ page }) => {
+  const pattern = /\/_astro\/seats\..*\.js$/;
+  await page.route(pattern, (route) => route.abort());
+  await page.goto('/seats?seat=F04');
+  await page.getByText('Taking too long?').click();
+  await expect(page.getByText(/Selecting a seat/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Hold F04/ })).toHaveCount(0);
+  await page.unroute(pattern);
+  await page.getByRole('link', { name: 'Reload this page' }).click();
+  await expect(page.locator('.selected-readout')).toHaveText('F04');
+  await expect(page.getByText('Taking too long?')).toHaveCount(0);
+});

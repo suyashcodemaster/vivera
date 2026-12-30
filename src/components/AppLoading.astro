@@ -1,0 +1,41 @@
+---
+interface Props {
+  name: string;
+  height: number;
+}
+const { name, height } = Astro.props;
+---
+
+<div class="app-loading stack-3" style={{ minHeight: height + 'px' }}>
+  <span class="meta-label" role="status">
+    Loading {name}…
+  </span>
+  <noscript>Enable JavaScript to use this part of Vivera.</noscript>
+  <details>
+    <summary>Taking too long?</summary>
+    <p>
+      <slot />
+    </p>
+    <a class="btn btn-secondary" href="">
+      Reload this page
+    </a>
+  </details>
+</div>
+
+<style>
+  .app-loading {
+    padding: clamp(22px, 4vw, 44px);
+    align-content: center;
+    border: 1px solid var(--rule-light);
+    border-radius: 12px;
+  }
+  .app-loading summary {
+    cursor: pointer;
+    padding: 12px 0;
+    font-weight: 700;
+  }
+  .app-loading p {
+    max-width: 45ch;
+    margin-bottom: 18px;
+  }
+</style>

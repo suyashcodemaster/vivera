@@ -1,4 +1,5 @@
 ---
+import AppLoading from '../components/AppLoading.astro';
 import Shell from '../layouts/Shell.astro';
 import '../styles/booking.css';
 ---
@@ -14,7 +15,10 @@ import '../styles/booking.css';
     <div class="receipt-shell">
       <h1 class="sr-only">Complete your Vivera test payment</h1>
       <div id="checkout-root">
-        <div class="skeleton" aria-busy="true" style="min-height:380px"></div>
+        <AppLoading height={380} name="checkout">
+          If you already submitted payment, check your pass before trying again. Reloading will not
+          submit another payment.
+        </AppLoading>
       </div>
     </div>
   </section>
