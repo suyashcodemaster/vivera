@@ -1,5 +1,13 @@
 # Vivera release handoff
 
+## Hardening pass · resume here
+
+- Base `38641d9`. The owner requested fixes for the two reproduced payment bugs first, then scanner custody end to end, staff disputes, reload-safe pending scans, late reconciliation, accessible seat list, venue directions and thorough tests. Do not implement multi-event expansion. No public sales, doors, live payments or offline enablement. Leave unrelated local files alone.
+- On Windows prepend `E:\NodeJS\node-v24.19.0-win-x64` to PATH and use `npm.cmd`. The default Node shim fails. See the release precautions below. Never expose local account settings.
+- Payments fixed. All four new Worker regressions failed against the original code. All 17 Worker tests and base TypeScript then passed, including six new tests for concurrent creation, interrupted dispatch, response time, verification cutoff, delayed signed proof and 15 min/6 h/24 h/72 h rechecks. Use the installed Node and run the emulator with user-cache access. Playwright Chromium, Firefox and WebKit installed.
+- Next: finish scanner enrollment, restart, offline assets, PIN, exclusive tab, sync, return and online scan retries. Then disputes, seat list, directions, accessibility, provider and capacity verification. Keep offline disabled in production and test on loopback.
+- Earlier incidents and full original requirements are in the parent workspace's project-context-and-audit.md. The optional planning file is private and untracked.
+
 ## Current release
 
 - [Public website](https://vivera.pages.dev) and [source](https://github.com/suyashcodemaster/vivera) on main. Application build `e04eddb` was based on `b00bf27`. Pages production deployment `07952020` fronts Worker `8090d430-43ed-462d-8458-6f98955cd4ba`.

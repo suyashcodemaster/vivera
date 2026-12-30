@@ -6,6 +6,7 @@ export const COMMAND_TTL_MS = 24 * 60 * 60_000;
 export const LOAN_SHIFT_MS = 4 * 60 * 60_000;
 export const RECOVER_THROTTLE_MS = 10_000;
 export const MAX_CLOCK_SKEW_MS = 60_000;
+export const FOLLOW_UP_MS = [15 * 60_000, 6 * 3_600_000, 24 * 3_600_000, 72 * 3_600_000] as const;
 export const RECHECK_OFFSETS_MS = [0, 5_000, 20_000, 60_000, 88_000] as const;
 export const JOB_RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 60_000] as const;
 export const JOB_LATE_RETRY_MS = 5 * 60_000;

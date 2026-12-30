@@ -1,5 +1,5 @@
 import { EVENT_SLUG } from '../src/event.ts';
-import { RECHECK_OFFSETS_MS } from '../src/shared/clock.ts';
+import { RECHECK_OFFSETS_MS, VERIFY_WINDOW_MS, FOLLOW_UP_MS } from '../src/shared/clock.ts';
 import { openOrReopenCase, writeAudit } from './audit.ts';
 import {
   bumpRev,
@@ -11,7 +11,7 @@ import {
   type RefundRow,
   type SqlExec,
 } from './db.ts';
-import { enqueueJobInTx } from './inventory.ts';
+import { enqueueJobInTx, processDueClaimsInTx } from './inventory.ts';
 import {
   applyProviderEvidenceInTx,
   claimReceipt,
@@ -72,7 +72,6 @@ export async function runOrderCreationJob(
     return reconcileUnknownOrder(storage, gateway, orderRow, nowMs);
   }
 
-  // Transition CREATING -> UNKNOWN before dispatch so any crash counts as ambiguous!
   const claim = getClaimById(storage.sql, claimId);
   if (!claim || claim.state !== 'HELD' || claim.until_ms === null || nowMs >= claim.until_ms) {
     // Hold already elapsed before creating order; treat as ambiguous lookup just in case
@@ -86,6 +85,22 @@ export async function runOrderCreationJob(
     return reconcileUnknownOrder(storage, gateway, { ...orderRow, state: 'UNKNOWN' }, nowMs);
   }
 
+  // Claim the sole dispatch in durable storage BEFORE external I/O. A restart or
+  // overlapping alarm can only look up this receipt. Never send a second POST
+  // just because the first caller hasn't received an order ID.
+  const dispatch = storage.transactionSync(
+    () =>
+      storage.sql
+        .exec(
+          "UPDATE orders SET state='UNKNOWN', updated_ms=? WHERE claim=? AND state='CREATING' AND oid IS NULL RETURNING claim",
+          nowMs,
+          claimId,
+        )
+        .toArray().length === 1,
+  );
+  if (!dispatch)
+    return { done: false, retryReason: 'ORDER_IN_FLIGHT', notifyUids: [], changed: false };
+
   let created: ProviderOrder;
   try {
     created = await gateway.createOrder({
@@ -95,7 +110,10 @@ export async function runOrderCreationJob(
       eventSlug: EVENT_SLUG,
     });
   } catch (err) {
-    const ambiguous = !(err instanceof RazorpayHttpError) || err.ambiguous;
+    // Only a definite throttle rejection is safe to dispatch again. A 4xx
+    // may also mean the receipt already exists. Recover it by exact lookup.
+    const ambiguous = !(err instanceof RazorpayHttpError && err.status === 429 && !err.ambiguous);
+    if (!stillUnbound(storage.sql, claimId)) return { done: true, notifyUids: [], changed: false };
     storage.transactionSync(() => {
       storage.sql.exec(
         'UPDATE orders SET state = ?, updated_ms = ? WHERE claim = ?',
@@ -123,6 +141,7 @@ export async function runOrderCreationJob(
     };
   }
 
+  if (!stillUnbound(storage.sql, claimId)) return { done: true, notifyUids: [], changed: false };
   if (!isMatchingProviderOrder(created, orderRow.receipt)) {
     storage.transactionSync(() => {
       storage.sql.exec(
@@ -159,6 +178,13 @@ export async function runOrderCreationJob(
   return { done: true, notifyUids: [claim.uid], changed: true };
 }
 
+function stillUnbound(sql: SqlExec, id: string): boolean {
+  return (
+    sql.exec("SELECT 1 FROM orders WHERE claim=? AND state='UNKNOWN' AND oid IS NULL", id).toArray()
+      .length === 1
+  );
+}
+
 async function reconcileUnknownOrder(
   storage: ReconcileStorage,
   gateway: PaymentGatewayAdapter,
@@ -178,6 +204,8 @@ async function reconcileUnknownOrder(
     };
   }
 
+  if (!stillUnbound(storage.sql, orderRow.claim))
+    return { done: true, notifyUids: [], changed: false };
   const matches = items.filter((item) => isMatchingProviderOrder(item, orderRow.receipt));
   if (matches.length === 1) {
     const matched = matches[0];
@@ -254,8 +282,9 @@ export async function runVerifyOrRecheckJob(
   storage: ReconcileStorage,
   gateway: PaymentGatewayAdapter,
   target: string,
-  nowMs: number,
+  now: () => number,
 ): Promise<ReconcileResult> {
+  const startedMs = now();
   // Handle orphaned webhook recheck (`orphan:<eid>`)
   if (target.startsWith('orphan:')) {
     const eid = target.slice('orphan:'.length);
@@ -303,7 +332,7 @@ export async function runVerifyOrRecheckJob(
       return { done: false, retryReason: 'ORDER_NOT_BOUND_YET', notifyUids: [], changed: false };
     }
     storage.transactionSync(() => {
-      enqueueJobInTx(storage.sql, 'VERIFY', claimId!, nowMs);
+      enqueueJobInTx(storage.sql, 'VERIFY', claimId!, now());
     });
     return { done: true, notifyUids: [], changed: false };
   }
@@ -317,19 +346,23 @@ export async function runVerifyOrRecheckJob(
 
   if (!orderRow) return { done: true, notifyUids: [], changed: false };
   if (!orderRow.oid) {
-    if (orderRow.state === 'CREATING' || orderRow.state === 'UNKNOWN') {
-      return reconcileUnknownOrder(storage, gateway, { ...orderRow, state: 'UNKNOWN' }, nowMs);
+    if (orderRow.state === 'UNKNOWN') {
+      return reconcileUnknownOrder(storage, gateway, orderRow, startedMs);
     }
     return { done: true, notifyUids: [], changed: false };
   }
 
-  // Fetch provider truth OUTSIDE transaction
+  let observedMs: number | undefined;
+  // Timestamp the authenticated payment response independently of the order response.
   let order: ProviderOrder;
   let payments: Awaited<ReturnType<PaymentGatewayAdapter['fetchOrderPayments']>>;
   try {
     [order, payments] = await Promise.all([
       gateway.fetchOrder(orderRow.oid),
-      gateway.fetchOrderPayments(orderRow.oid),
+      gateway.fetchOrderPayments(orderRow.oid).then((rows) => {
+        observedMs = now();
+        return rows;
+      }),
     ]);
   } catch (err) {
     return {
@@ -348,31 +381,37 @@ export async function runVerifyOrRecheckJob(
     candidateRefundIdems[p.id] = crypto.randomUUID();
   }
 
-  const outcome = storage.transactionSync(() =>
-    applyProviderEvidenceInTx(storage.sql, {
+  return storage.transactionSync(() => {
+    const nowMs = now();
+    const due = processDueClaimsInTx(storage.sql, nowMs);
+    const outcome = applyProviderEvidenceInTx(storage.sql, {
       claimId: target,
       order,
       payments,
       candidateTicketIds,
       candidateRefundIdems,
       nowMs,
-    }),
-  );
-
-  // If claim is still CHECKING and not yet resolved, schedule next milestone recheck
-  const afterClaim = getClaimById(storage.sql, target);
-  if (afterClaim?.state === 'CHECKING' && afterClaim.until_ms !== null) {
-    storage.transactionSync(() => {
-      scheduleCheckingMilestonesInTx(storage.sql, target, afterClaim.until_ms!, nowMs + 1);
+      observedMs,
     });
-  }
-
-  return {
-    done: !outcome.needsRetry,
-    retryReason: outcome.needsRetry ? 'PAYMENT_STILL_AUTHORIZED' : undefined,
-    notifyUids: outcome.notifyUids,
-    changed: outcome.changed,
-  };
+    const claim = getClaimById(storage.sql, target);
+    if (claim?.until_ms != null) {
+      if (claim.state === 'CHECKING') {
+        scheduleCheckingMilestonesInTx(storage.sql, target, claim.until_ms, nowMs + 1);
+      } else if (claim.state === 'EXPIRED') {
+        const cutoff = claim.until_ms + VERIFY_WINDOW_MS;
+        const next = FOLLOW_UP_MS.find((offset) => cutoff + offset > nowMs);
+        if (next !== undefined && !outcome.needsRetry) {
+          enqueueJobInTx(storage.sql, 'RECHECK', target, cutoff + next, true);
+        }
+      }
+    }
+    return {
+      done: !outcome.needsRetry,
+      retryReason: outcome.needsRetry ? 'PAYMENT_STILL_AUTHORIZED' : undefined,
+      notifyUids: [...outcome.notifyUids, ...due.expiredUids, ...due.promotedUids],
+      changed: outcome.changed || due.changed,
+    };
+  });
 }
 
 export async function runRefundJob(

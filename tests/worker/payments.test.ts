@@ -130,7 +130,7 @@ describe('worker DO payments, ambiguous order creation, webhook proofs, and refu
       // Duplicate webhook same eid+digest is harmless
       expect(ingestWebhookInTx(storage.sql, parsed, untilMs + 21_000).duplicate).toBe(true);
 
-      await runVerifyOrRecheckJob(storage, gw, c1.id, untilMs + 20_000);
+      await runVerifyOrRecheckJob(storage, gw, c1.id, () => untilMs + 20_000);
       const c1After = storage.sql
         .exec<{ state: string }>('SELECT state FROM claims WHERE id = ?', c1.id)
         .one();

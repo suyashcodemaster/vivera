@@ -412,11 +412,8 @@ export class ViveraEvent extends DurableObject<Env> {
                 tickNow,
               );
             } else if (job.kind === 'VERIFY' || job.kind === 'RECHECK') {
-              res = await runVerifyOrRecheckJob(
-                this.getStorageAdapter(),
-                gateway,
-                job.target,
-                tickNow,
+              res = await runVerifyOrRecheckJob(this.getStorageAdapter(), gateway, job.target, () =>
+                this.nowMs(),
               );
             } else if (job.kind === 'REFUND') {
               res = await runRefundJob(this.getStorageAdapter(), gateway, job.target, tickNow);
@@ -902,6 +899,8 @@ export class ViveraEvent extends DurableObject<Env> {
       }
 
       if (prep.mode === 'CREATE') {
+        // Preserve a wake-up for receipt recovery even if this RPC is interrupted.
+        await this.ensureAlarm(this.nowMs());
         const jobRes = await runOrderCreationJob(
           this.getStorageAdapter(),
           gateway,
@@ -1074,7 +1073,7 @@ export class ViveraEvent extends DurableObject<Env> {
           this.getStorageAdapter(),
           gateway,
           input.claimId,
-          this.nowMs(),
+          () => this.nowMs(),
         );
         if (res.changed) {
           this.afterMutationNotify(this.nowMs(), res.notifyUids);
@@ -1139,10 +1138,7 @@ export class ViveraEvent extends DurableObject<Env> {
         this.lastRecoverAtByClaim.set(claimId, nowMs);
         const gateway = this.getGateway();
         if (gateway) {
-          const res = await runVerifyOrRecheckJob(
-            this.getStorageAdapter(),
-            gateway,
-            claimId,
+          const res = await runVerifyOrRecheckJob(this.getStorageAdapter(), gateway, claimId, () =>
             this.nowMs(),
           );
           if (res.changed) {

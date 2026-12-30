@@ -213,8 +213,8 @@ export function processDueClaimsInTx(sql: SqlExec, nowMs: number, batchLimit = 2
       );
     }
     if (order) {
-      // Schedule long-tail reconciliation starting at +15m
-      enqueueJobInTx(sql, 'RECHECK', claim.id, nowMs + 15 * 60_000);
+      // Reconcile at cutoff, including captures awaiting delayed proof.
+      enqueueJobInTx(sql, 'RECHECK', claim.id, nowMs);
     }
     writeAudit(sql, nowMs, 'system', 'CLAIM_VERIFY_TIMEOUT', claim.id, {
       seat: claim.seat,

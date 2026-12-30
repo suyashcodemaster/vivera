@@ -182,6 +182,7 @@ export function applyProviderEvidenceInTx(
     claimId: string;
     order: ProviderOrder | null;
     payments: ProviderPayment[];
+    observedMs?: number;
     candidateTicketIds: Record<string, string>;
     candidateRefundIdems: Record<string, string>;
     nowMs: number;
@@ -297,7 +298,14 @@ export function applyProviderEvidenceInTx(
       existingPay?.captured_ms ??
       (p.captured && (p.status === 'captured' || p.status === 'refunded') ? params.nowMs : null);
 
-    const proofEval = evaluatePaymentProof(sql, orderRow, p, untilMs, params.nowMs, existingPay);
+    const proofEval = evaluatePaymentProof(
+      sql,
+      orderRow,
+      p,
+      untilMs,
+      params.observedMs ?? params.nowMs,
+      existingPay,
+    );
     if (proofEval.anomaly) {
       openOrReopenCase(
         sql,
@@ -493,6 +501,16 @@ export function applyProviderEvidenceInTx(
           params.nowMs,
           `Capture ${idSuffix(p.id)} held for manual review due to timestamp anomaly.`,
         );
+        outcome.notifyUids.push(claim.uid);
+        continue;
+      }
+
+      // A delayed signed webhook can still supply timely proof inside CHECKING.
+      // A refund dispatched here would race valid ticket issuance.
+      if (
+        (claim.state === 'HELD' || claim.state === 'CHECKING') &&
+        params.nowMs < untilMs + VERIFY_WINDOW_MS
+      ) {
         outcome.notifyUids.push(claim.uid);
         continue;
       }
