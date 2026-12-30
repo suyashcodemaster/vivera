@@ -1,22 +1,19 @@
 # Vivera release handoff
 
-## Hardening pass · resume here
+## Current deployment
 
-- Base `38641d9`. The owner requested fixes for the two reproduced payment bugs first, then scanner custody end to end, staff disputes, reload-safe pending scans, late reconciliation, accessible seat list, venue directions and thorough tests. Do not implement multi-event expansion. No public sales, doors, live payments or offline enablement. Leave unrelated local files alone.
-- On Windows prepend `E:\NodeJS\node-v24.19.0-win-x64` to PATH and use `npm.cmd`. The default Node shim fails. See the release precautions below. Never expose local account settings.
-- Payments fixed. All four new Worker regressions failed against the original code. All 17 Worker tests and base TypeScript then passed, including six new tests for concurrent creation, interrupted dispatch, response time, verification cutoff, delayed signed proof and 15 min/6 h/24 h/72 h rechecks. Use the installed Node and run the emulator with user-cache access. Playwright Chromium, Firefox and WebKit installed.
-- Checkpoints `e3edc04`, `f466001` and `34d2486`. Scanner custody, staff disputes, native seat selector, venue search and cross-browser coverage landed locally. First full HTTPS matrix passed 89 cases with 4 Chromium-only camera/offline exclusions. The tougher scanner tests passed 11/11 on Chromium, including lost setup and signed return replies, missing persistence, PIN backoff, lock after supervisor access, expiry and duplicate passage. 21 Worker tests passed including command cleanup, alarm timing and late recovery. 20 unit tests passed with Firebase SDK boundaries simulated. Real provider sign-in, mail delivery, Test Mode payment and physical phones still require a rehearsal.
-- Local contention passed with 100 tickets, 400 waiters, then 200 scans yielding 100 admissions and 100 repeat blocks. The initial throttled production homepage runs gave 4.90s, 2.04s and 2.11s to a usable link. Re-check after release and keep the cold outlier visible.
-- The 60-second loopback test completed 1,200 reads with all integrity checks clean. The tests now run through the maintained Cloudflare Vitest plugin and test files are part of TypeScript checks. Finish the fresh browser matrix, production build, budget, dry run, push main, release the existing Worker and Pages, smoke and record the exact versions in verification.md. The parent workspace contains private owner notes and the earlier audit. Never track them.
+[Public site](https://vivera.pages.dev) · [Source](https://github.com/suyashcodemaster/vivera) · [Verification and remaining checks](verification.md)
 
-## Current release
+- Application `fe6ada6` passed Windows and [Linux CI](https://github.com/suyashcodemaster/vivera/actions/runs/52714149230). Cloudflare Pages `e51944a8` fronts Worker version `2c34433d-770a-4b8c-9ac1-d59b3058f9b1`. Both returned `PREVIEW`, closed doors, Test Mode, 100 free, no holds and no confirmed seats. A later documentation commit may differ from the application build.
+- Preserve the existing `vivera-v1` SQLite Durable Object, production hosts, staff roles, Razorpay Test Mode webhook, Firebase configuration and QR key. Keep all secrets and private workspace notes outside Git. The Pages service binding forwards only `/api/*`. Sessions are per host.
+- Payments use one durable order dispatch and exact-receipt recovery. Payment observation, hold expiry, the 90-second verification cutoff and the 15-minute, 6-hour, 24-hour and 72-hour checks are separate. Keep the timing and concurrency regressions in `tests/worker/payment-races.test.ts`.
+- The [gate runbook](gate-runbook.md) covers enrollment, PIN, loss of connectivity, exclusive device custody and signed return. Leave offline checkout disabled until a physical rehearsal. Keep sales, doors and assignments under organizer control. The [event settings](../src/event.ts) still describe one fixed event.
 
-- [Public website](https://vivera.pages.dev) and [source](https://github.com/suyashcodemaster/vivera) on main. Application build `e04eddb` was based on `b00bf27`. Pages production deployment `07952020` fronts Worker `8090d430-43ed-462d-8458-6f98955cd4ba`.
-- The last checkout change shares a single pass redirect between Razorpay verification and live account confirmation. The regression test in `tests/e2e/recover.spec.ts` holds the pass document open until both events arrive.
-- The original Worker still owns the single SQLite Durable Object `vivera-v1`, payment webhook, secrets, and QR signing key. No data migration. Keep both authorized hosts in Firebase. The public host is explicitly allowed in the Worker and Pages forwards only `/api/*` to service `BOOKING`. Sessions are per hostname.
-- Sales remain in `PREVIEW` by organizer choice. There were 100 free, zero held and zero confirmed seats at verification. Leave sales, doors, staff roles and offline custody under organizer control. Use only Razorpay Test Mode.
-- The redesign includes the concert poster, interactive timetable, calendar, gate guide, shareable 2D seat preview, deliberate hold confirmation, payment retries, ticket export and organizer activity. Original design and engineering constraints are in the supplied Vivera blueprint. The repository records event settings in `src/event.ts`, design rationale in [decisions](decisions.md) and the artwork prompt in [artwork](artwork.md).
-- [Verification results and remaining checks](verification.md) cover automated tests, load, bundle limits, production browsing and outstanding physical and provider checks.
+## Resume point
+
+The first deployed profile showed that a phone could postpone its press animation until release. Verify the follow-up for immediate pointer feedback on the homepage, rerun the release checks, then update the production IDs here. Keep the slow first connection in the report. Cross-device venue verification, live account mail flows and a controlled Razorpay Test Mode purchase still require an organizer rehearsal.
+
+On this Windows workstation prepend the installed Node 24.19.0 directory to PATH and use `npm.cmd`. See [deployment](deployment.md) for the commands.
 
 ## Continuing work
 

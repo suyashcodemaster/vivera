@@ -1,7 +1,7 @@
 {
   "name": "vivera",
   "version": "1.0.0",
-  "description": "Vivera — 100 numbered seats, one night (VIT Vellore, Razorpay Test Mode)",
+  "description": "Reserved concert seating, Razorpay Test Mode checkout and QR admission for 100 guests.",
   "type": "module",
   "scripts": {
     "prepare:app": "node scripts/prepare.mjs",

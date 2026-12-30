@@ -170,3 +170,17 @@ test('a failed seat script has a working retry that keeps the chosen seat', asyn
   await expect(page.locator('.selected-readout')).toHaveText('F04');
   await expect(page.getByText('Taking too long?')).toHaveCount(0);
 });
+
+test('poster gives feedback on contact and clears it after cancelled touch', async ({ page }) => {
+  await page.goto('/');
+  const link = page.locator('.poster-actions a[href="/seats"]');
+  await expect(page.getByRole('button', { name: 'Pause scrolling banner' })).toBeVisible();
+  await link.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, button: 0 });
+  await expect(link).toHaveAttribute('data-pressed', '');
+  await expect(link).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 2)');
+  await link.dispatchEvent('pointercancel', { pointerType: 'touch', isPrimary: true });
+  await expect(link).not.toHaveAttribute('data-pressed', '');
+  await link.focus();
+  await link.press('Enter');
+  await expect(page).toHaveURL(/\/seats$/);
+});

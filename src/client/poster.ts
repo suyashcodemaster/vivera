@@ -8,6 +8,21 @@ if (toggle && tape) {
   });
 }
 
+// Some touch browsers defer :active until release. Give immediate feedback
+// without intercepting navigation, scrolling, long press or keyboard activation.
+const bookingLink = document.querySelector<HTMLAnchorElement>('.poster-actions a[href="/seats"]');
+if (bookingLink) {
+  const release = () => bookingLink.removeAttribute('data-pressed');
+  bookingLink.addEventListener('pointerdown', (event) => {
+    if (event.isPrimary && event.button === 0) bookingLink.setAttribute('data-pressed', '');
+  });
+  for (const type of ['pointercancel', 'pointerup', 'pointerleave']) {
+    bookingLink.addEventListener(type, release);
+  }
+  window.addEventListener('blur', release);
+  window.addEventListener('pagehide', release);
+}
+
 const poster = document.querySelector<HTMLElement>('.concert');
 const motion = matchMedia('(prefers-reduced-motion: no-preference)');
 if (poster) {

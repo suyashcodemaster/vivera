@@ -56,10 +56,10 @@ try {
     const box = await link.boundingBox();
     await link.evaluate((el) => {
       const stats = window.profileStats;
+      const initial = getComputedStyle(el).transform;
       el.addEventListener(
         'pointerdown',
         () => {
-          const initial = getComputedStyle(el).transform;
           const start = performance.now();
           function frame() {
             if (getComputedStyle(el).transform !== initial)
@@ -72,11 +72,13 @@ try {
       );
       el.addEventListener('click', (event) => event.preventDefault(), { once: true });
     });
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForTimeout(350);
-    await page.mouse.down();
-    await page.waitForTimeout(650);
-    await page.mouse.up();
+    // A mouse on a mobile viewport does not exercise deferred touch activation.
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+    });
+    await page.waitForTimeout(400);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     const stats = await page.evaluate(() => {
       const img = document.querySelector('.vocalist');
       return {

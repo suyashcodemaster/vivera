@@ -104,6 +104,7 @@
   flex-wrap: wrap;
 }
 .poster-actions .btn {
+  touch-action: manipulation;
   background: var(--orange);
   color: var(--ink);
   font-size: clamp(1rem, 1.28vw, 1.25rem);
@@ -116,6 +117,11 @@
 .poster-actions .btn:hover {
   background: var(--orange-hover);
   box-shadow: 0 5px 0 var(--ink);
+}
+.poster-actions a.btn-primary:is(:active, [data-pressed]) {
+  transition: none;
+  transform: translateY(2px);
+  box-shadow: none;
 }
 .poster-actions .btn svg {
   margin-left: 8px;
