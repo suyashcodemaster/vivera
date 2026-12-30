@@ -1,5 +1,5 @@
 import { memo } from 'preact/compat';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   ALL_SEATS,
   ROWS,
@@ -63,6 +63,7 @@ function useSeatLight() {
 export const SeatMap = memo(function SeatMap({ map, selected, row, onRow, onSelect }: Props) {
   const light = useSeatLight();
   const best = suggestBestSeat(map);
+  const [list, setList] = useState(false);
   function button(seat: (typeof ALL_SEATS)[number]) {
     const state = map[seat.n - 1];
     const chosen = selected === seat.label && state === '.';
@@ -108,67 +109,113 @@ export const SeatMap = memo(function SeatMap({ map, selected, row, onRow, onSele
           <span aria-hidden="true">✦</span> Suggest best free seat
         </button>
       </div>
-      <div class="stage-banner">Stage</div>
-      <div class="seat-grid-desktop" role="group" aria-label="Auditorium seat map" ref={light}>
-        <span aria-hidden="true" class="seat-light">
-          <span class="seat-glow" />
-        </span>
-        {ROWS.map((letter, index) => (
-          <div class="seat-row-line" key={letter}>
-            <span class="seat-row-tag" aria-hidden="true">
-              {letter}
-            </span>
-            {ALL_SEATS.slice(index * 10, index * 10 + 10).map(button)}
-            <span class="seat-row-tag" aria-hidden="true">
-              {letter}
-            </span>
-          </div>
-        ))}
-      </div>
-      <div class="seat-grid-mobile">
-        <div class="row-choice">
-          <div class="mini-overview" aria-hidden="true">
-            {ALL_SEATS.map((seat) => (
-              <span
-                key={seat.n}
-                class="mini-dot"
-                data-s={map[seat.n - 1]}
-                data-active={seat.rowIndex === row}
-                data-sel={selected === seat.label && map[seat.n - 1] === '.'}
-              />
-            ))}
-          </div>
-          <div>
-            <strong>
-              Row {ROWS[row]} · Gate {row < 5 ? 1 : 2}
-            </strong>
-            <span>{rowCounts(map, row).free} seats free</span>
-            <span>Row A is closest to the stage.</span>
-          </div>
-        </div>
-        <div class="row-picker-grid" role="group" aria-label="Choose a row">
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        aria-expanded={list}
+        aria-controls="seat-list"
+        onClick={() => setList(!list)}
+      >
+        {list ? 'Show seat map' : 'Choose from a list'}
+      </button>
+      <section id="seat-list" hidden={!list} class="seat-list-alt">
+        <label for="free-seat">Available seats by row and gate</label>
+        <select
+          class="input"
+          id="free-seat"
+          disabled={!best}
+          value={
+            selected && ALL_SEATS.some((s) => s.label === selected && map[s.n - 1] === '.')
+              ? selected
+              : ''
+          }
+          onChange={(e) => {
+            if (e.currentTarget.value) onSelect(e.currentTarget.value);
+          }}
+        >
+          <option value="" disabled>
+            {best ? 'Select a seat' : 'No seats available'}
+          </option>
           {ROWS.map((letter, i) => {
-            const free = rowCounts(map, i).free;
+            const free = ALL_SEATS.slice(i * 10, i * 10 + 10).filter((s) => map[s.n - 1] === '.');
+            if (!free.length) return null;
             return (
-              <button
-                key={letter}
-                type="button"
-                class="row-chip"
-                aria-label={`Row ${letter}, ${free} free`}
-                aria-pressed={row === i}
-                onClick={() => onRow(i)}
-              >
-                <strong>{letter}</strong>
-                <span>{free} free</span>
-              </button>
+              <optgroup key={letter} label={'Row ' + letter + ' · ' + free.length + ' free'}>
+                {free.map((s) => (
+                  <option key={s.label} value={s.label}>
+                    {s.label} · Gate {s.gate} ·{' '}
+                    {s.col < 5 ? 'Left' : s.col > 6 ? 'Right' : 'Centre aisle'}
+                  </option>
+                ))}
+              </optgroup>
             );
           })}
+        </select>
+        <p>Row A is closest to the stage. Choosing a seat here only previews it.</p>
+      </section>
+      <div hidden={list}>
+        <div class="stage-banner">Stage</div>
+        <div class="seat-grid-desktop" role="group" aria-label="Auditorium seat map" ref={light}>
+          <span aria-hidden="true" class="seat-light">
+            <span class="seat-glow" />
+          </span>
+          {ROWS.map((letter, index) => (
+            <div class="seat-row-line" key={letter}>
+              <span class="seat-row-tag" aria-hidden="true">
+                {letter}
+              </span>
+              {ALL_SEATS.slice(index * 10, index * 10 + 10).map(button)}
+              <span class="seat-row-tag" aria-hidden="true">
+                {letter}
+              </span>
+            </div>
+          ))}
         </div>
-        <div class="mobile-5x2" role="group" aria-label={`Seats in row ${ROWS[row]}`}>
-          {ALL_SEATS.slice(row * 10, row * 10 + 10).map(button)}
+        <div class="seat-grid-mobile">
+          <div class="row-choice">
+            <div class="mini-overview" aria-hidden="true">
+              {ALL_SEATS.map((seat) => (
+                <span
+                  key={seat.n}
+                  class="mini-dot"
+                  data-s={map[seat.n - 1]}
+                  data-active={seat.rowIndex === row}
+                  data-sel={selected === seat.label && map[seat.n - 1] === '.'}
+                />
+              ))}
+            </div>
+            <div>
+              <strong>
+                Row {ROWS[row]} · Gate {row < 5 ? 1 : 2}
+              </strong>
+              <span>{rowCounts(map, row).free} seats free</span>
+              <span>Row A is closest to the stage.</span>
+            </div>
+          </div>
+          <div class="row-picker-grid" role="group" aria-label="Choose a row">
+            {ROWS.map((letter, i) => {
+              const free = rowCounts(map, i).free;
+              return (
+                <button
+                  key={letter}
+                  type="button"
+                  class="row-chip"
+                  aria-label={`Row ${letter}, ${free} free`}
+                  aria-pressed={row === i}
+                  onClick={() => onRow(i)}
+                >
+                  <strong>{letter}</strong>
+                  <span>{free} free</span>
+                </button>
+              );
+            })}
+          </div>
+          <div class="mobile-5x2" role="group" aria-label={`Seats in row ${ROWS[row]}`}>
+            {ALL_SEATS.slice(row * 10, row * 10 + 10).map(button)}
+          </div>
         </div>
       </div>
-      <details class="seat-list-alt">
+      <details class="seat-list-alt" hidden={list}>
         <summary>Accessible list of available seats</summary>
         <div class="row-wrap">
           {ALL_SEATS.filter((s) => map[s.n - 1] === '.').map((s) => (

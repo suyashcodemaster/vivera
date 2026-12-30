@@ -17,6 +17,7 @@ test.describe('payment failure, retry, and pass generation', () => {
     await page.getByRole('button', { name: /Pay ₹199/ }).click();
 
     // Delay the first pass document so both paths run in the checkout document.
+    const answered = Promise.withResolvers<void>();
     const requested = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     let navigations = 0;
@@ -37,10 +38,11 @@ test.describe('payment failure, retry, and pass generation', () => {
       (await checkoutSocket.promise).send(JSON.stringify({ type: 'refreshMe', rev, nowMs }));
       await requested.promise;
       await route.fulfill({ response });
+      // Firefox can discard the fetch event once navigation has started.
+      answered.resolve();
     });
-    const verification = page.waitForResponse('**/api/verify');
     await page.getByRole('button', { name: /Simulate captured/ }).click();
-    await (await verification).finished();
+    await answered.promise;
     release.resolve();
     await expect(page.locator('.pass-seat')).toHaveText('E05');
     expect(navigations).toBe(1);

@@ -5,15 +5,19 @@ interface ScheduleSlot {
   readonly detail: string;
 }
 
+const venue = 'VIT Vellore · Main Auditorium';
+
 export const EVENT = {
   slug: 'vivera-v1',
   name: 'Vivera',
-  venue: 'VIT Vellore · Main Auditorium',
+  venue,
   doors: '2027-02-20T17:30:00+05:30',
   start: '2027-02-20T18:30:00+05:30',
   end: '2027-02-20T20:30:00+05:30',
   timeZone: 'Asia/Kolkata',
-  directionsUrl: null as string | null,
+  directionsUrl:
+    'https://www.google.com/maps/search/?api=1&query=' +
+    encodeURIComponent(venue.replace(' · ', ', ')),
   pricePaise: 19900,
   priceDisplay: '₹199',
   currency: 'INR',

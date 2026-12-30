@@ -676,6 +676,10 @@
 .receipt-box .btn-primary {
   min-height: 52px;
 }
+.receipt-box .btn-primary:disabled {
+  opacity: 1;
+  background: #545c77;
+}
 .login-shell .input {
   min-height: 50px;
   border-color: #878a9c;
@@ -837,4 +841,23 @@ main:has(.login-stage) {
     grid-column: 2;
     grid-row: 1/3;
   }
+}
+
+.seat-panel [hidden] {
+  display: none !important;
+}
+#seat-list label {
+  display: block;
+  font-weight: 700;
+  margin: 18px 0 8px;
+}
+#seat-list select {
+  width: 100%;
+  font-size: 1rem;
+  min-height: 48px;
+}
+#seat-list p {
+  color: var(--muted-light);
+  font-size: 0.9375rem;
+  line-height: 1.55;
 }

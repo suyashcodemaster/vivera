@@ -33,7 +33,8 @@ const persistDir = path.join(ROOT, '.wrangler', `local-${port}-${process.pid}`);
 fs.mkdirSync(persistDir, { recursive: true });
 
 const wranglerBin = path.join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
-const origin = `http://127.0.0.1:${port}`;
+const protocol = process.argv.includes('--https') ? 'https' : 'http';
+const origin = `${protocol}://127.0.0.1:${port}`;
 const child = spawn(
   process.execPath,
   [
@@ -41,6 +42,8 @@ const child = spawn(
     'dev',
     '--config',
     'wrangler.local.jsonc',
+    '--local-protocol',
+    protocol,
     '--ip',
     '127.0.0.1',
     '--port',

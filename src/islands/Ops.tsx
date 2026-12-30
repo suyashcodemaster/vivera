@@ -5,6 +5,8 @@ import {
   apiFetch,
   errorMessage,
   newIdempotencyKey,
+  getStableKey,
+  clearStableKey,
   redirectIfUnauthorized,
 } from '../client/api.ts';
 import type {
@@ -68,6 +70,12 @@ export function Ops() {
   const [deskGate, setDeskGate] = useState<Gate>(1);
   const [deskReason, setDeskReason] = useState('');
   const [deskChecked, setDeskChecked] = useState(false);
+  const [caseRef, setCaseRef] = useState('');
+  const [caseNote, setCaseNote] = useState('');
+  const [filing, setFiling] = useState(false);
+  const [caseMessage, setCaseMessage] = useState('');
+  const [deskMessage, setDeskMessage] = useState('');
+  const [redeeming, setRedeeming] = useState(false);
 
   function selectTab(next: AdminTab) {
     if (tab === next) return;
@@ -291,16 +299,56 @@ export function Ops() {
     }, 'Could not update staff grant.');
   }
 
+  async function onDispute(ev: Event) {
+    ev.preventDefault();
+    if (filing || caseNote.trim().length < 3) return;
+    const ref = caseRef.trim().toUpperCase();
+    const note = caseNote.trim();
+    const action = JSON.stringify(['dispute', ref, note]);
+    setFiling(true);
+    setCaseMessage('');
+    try {
+      const { data } = await apiFetch<{ created: boolean }>('/api/admin/cases', {
+        method: 'POST',
+        body: { ref, note, kind: 'ENTRY_DISPUTE' },
+        idempotencyKey: getStableKey(action),
+      });
+      clearStableKey(action);
+      setCaseMessage(
+        data.created
+          ? 'Dispute recorded. Check the open cases above.'
+          : 'A case for this ticket is already recorded.',
+      );
+      setCaseRef('');
+      setCaseNote('');
+      await Promise.all([loadOverview(true), runSearch('cases', { filter: 'OPEN', q: '' })]);
+    } catch (e) {
+      setCaseMessage(
+        errorMessage(e, 'Unable to confirm the dispute. Retry with the same details.'),
+      );
+    } finally {
+      setFiling(false);
+    }
+  }
+
   async function onDeskRedeem(ev: Event) {
     ev.preventDefault();
-    if (!deskChecked || !deskRef.trim() || deskReason.trim().length < 3) return;
-    await runOpsAction(async () => {
-      const res = await apiFetch<{ result: string; seat?: string; gate?: Gate }>(
+    if (redeeming || !deskChecked || !deskRef.trim() || deskReason.trim().length < 3) return;
+    setDeskMessage('');
+    setRedeeming(true);
+    const action = JSON.stringify([
+      'desk',
+      deskRef.trim().toUpperCase(),
+      deskGate,
+      deskReason.trim(),
+    ]);
+    try {
+      const res = await apiFetch<{ result: string; seat?: string; gate?: Gate; replay?: boolean }>(
         '/api/admin/desk',
         {
           method: 'POST',
           body: {
-            eid: crypto.randomUUID(),
+            eid: getStableKey(action),
             ref: deskRef.trim().toUpperCase(),
             gate: deskGate,
             checked: true,
@@ -308,12 +356,23 @@ export function Ops() {
           },
         },
       );
-      setNotice(`Desk result: ${res.data.result}${res.data.seat ? ` (${res.data.seat})` : ''}`);
+      clearStableKey(action);
+      setDeskMessage(
+        (res.data.replay ? 'Earlier decision. Check actual passage first. ' : 'Desk decision · ') +
+          res.data.result +
+          (res.data.seat ? ' · ' + res.data.seat : ''),
+      );
       setDeskRef('');
       setDeskReason('');
       setDeskChecked(false);
-      await loadOverview();
-    }, 'Desk redemption failed.');
+      await loadOverview(true);
+    } catch (e) {
+      setDeskMessage(
+        errorMessage(e, 'Result unknown. Verify passage and retry using the same details.'),
+      );
+    } finally {
+      setRedeeming(false);
+    }
   }
 
   if (loading) return <div class="skeleton" aria-busy="true" style="min-height:300px" />;
@@ -527,10 +586,62 @@ export function Ops() {
                 />
                 ID verified
               </label>
-              <button type="submit" class="btn btn-primary" disabled={!deskChecked}>
+              <button
+                type="submit"
+                class="btn btn-primary"
+                disabled={
+                  redeeming ||
+                  !deskChecked ||
+                  deskReason.trim().length < 3 ||
+                  deskRef.trim().length !== 10
+                }
+              >
                 Redeem at desk
               </button>
             </form>
+            {deskMessage && <p role="status">{deskMessage}</p>}
+          </section>
+          <section class="card stack-3">
+            <h2 class="ops-section-title">Report an entry dispute</h2>
+            <p class="muted">
+              If a guest reports a copied pass, record what happened and contact the gate lead. This
+              leaves admission unchanged. Leave out personal ID numbers.
+            </p>
+            <form class="ops-toolbar" onSubmit={onDispute}>
+              <div class="field">
+                <label for="dispute-ref">Booking reference</label>
+                <input
+                  id="dispute-ref"
+                  class="input"
+                  required
+                  pattern="[0-9A-HJ-KM-NP-TV-Za-hj-km-np-tv-z]{10}"
+                  maxLength={10}
+                  title="10-character pass reference"
+                  value={caseRef}
+                  onInput={(e) => setCaseRef(e.currentTarget.value)}
+                />
+              </div>
+              <div class="field" style="flex:1;min-width:180px">
+                <label for="dispute-note">What happened?</label>
+                <textarea
+                  id="dispute-note"
+                  class="input"
+                  minLength={3}
+                  maxLength={240}
+                  required
+                  value={caseNote}
+                  onInput={(e) => setCaseNote(e.currentTarget.value)}
+                />
+              </div>
+              <button
+                type="submit"
+                class="btn btn-primary"
+                disabled={filing || caseRef.trim().length !== 10 || caseNote.trim().length < 3}
+              >
+                Open dispute
+              </button>
+            </form>
+            {caseMessage && <p role="status">{caseMessage}</p>}
           </section>
         </div>
       )}
@@ -863,6 +974,9 @@ export function Ops() {
 
           <section class="card stack-3" style="grid-column:1 / -1">
             <h2 class="ops-section-title">Active & recent offline gate loans</h2>
+            <a class="btn btn-secondary" href="/scan">
+              Open gate scanner
+            </a>
             <p class="muted" style="margin:0;font-size:0.875rem">
               Dedicated offline scanner loans lock the server-side gate until signed return.
             </p>

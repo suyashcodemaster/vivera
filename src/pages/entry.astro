@@ -21,6 +21,14 @@ import '../styles/poster.css';
       <p class="page-lead">
         {EVENT.venue}. Pick the row printed on your pass to find your entrance.
       </p>
+      <a
+        class="btn btn-secondary btn-sm"
+        href={EVENT.directionsUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Find the venue on Google Maps <Icon name="diagonal" size={18} />
+      </a>
       <div class="gate-rows" role="group" aria-label="Your seat row">
         {ROWS.map((r, i) => (
           <a href={`#gate-${seatToGate(i * 10 + 1)}`} aria-label={`Row ${r}`}>
