@@ -212,23 +212,63 @@ function writeScannerSw(buildId) {
   const fonts = walkFiles(path.join(DIST, 'fonts'))
     .filter((f) => f.endsWith('.woff2'))
     .map((f) => `/fonts/${path.basename(f)}`);
-  const allowlist = [...new Set(['/scan', ...scanAssets.css, ...scanAssets.js, ...fonts])];
+  // Gate custody is statically imported by the scanner. The decoder is a
+  // module worker, so it isn't reachable via ES import statements.
+  const decoders = walkFiles(path.join(DIST, '_astro'))
+    .filter((f) => /decoder\.worker[-.].*\.js$/.test(f))
+    .map((f) => '/_astro/' + path.basename(f));
+  if (!decoders.length) throw new Error('Missing offline camera decoder');
+  const allowlist = [
+    ...new Set([
+      '/scan',
+      '/favicon.svg',
+      ...scanAssets.css,
+      ...scanAssets.js,
+      ...decoders,
+      ...fonts,
+    ]),
+  ];
   const swCode = `/* Vivera dedicated scanner service worker — version ${buildId} */
 const CACHE = 'vivera-scan-${buildId}';
 const ALLOWLIST = ${JSON.stringify(allowlist)};
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ALLOWLIST)).then(() => self.skipWaiting())
-  );
-});
+// Do not replace a scanner version while this browser holds a gate, even if
+// every tab is closed. A rejected installation leaves the old worker active.
+async function hasAssignment(){
+  const db = await new Promise((resolve,reject)=>{
+    const req=indexedDB.open('vivera-custody-v1');
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>resolve(req.result);
+  });
+  try {
+    for(const name of ['setup','meta']){
+      if(!db.objectStoreNames.contains(name))continue;
+      const count=await new Promise((resolve,reject)=>{
+        const r=db.transaction(name).objectStore(name).count();
+        r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);
+      });
+      if(count)return true;
+    }
+    return false;
+  } finally {db.close();}
+}
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k.startsWith('vivera-scan-') && k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+self.addEventListener('install', (event) => {
+ event.waitUntil((async()=>{
+   if(await hasAssignment())throw new Error('Gate assignment is active');
+   const cache=await caches.open(CACHE);
+   await cache.addAll(ALLOWLIST);
+ })());
+});
+self.addEventListener('activate',(event)=>{
+ event.waitUntil((async()=>{
+   if(!await hasAssignment()){
+     for(const name of await caches.keys()){
+       if(name.startsWith('vivera-scan-')&&name!==CACHE)await caches.delete(name);
+     }
+   }
+   await self.clients.claim();
+ })());
 });
 
 self.addEventListener('fetch', (event) => {
@@ -239,7 +279,11 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname === '/scan' || ALLOWLIST.includes(url.pathname)) {
     event.respondWith(
-      caches.match(url.pathname).then((cached) => cached || fetch(event.request))
+      (async()=>{
+        if(url.pathname==='/scan' && !await hasAssignment())return fetch(event.request);
+        const cache=await caches.open(CACHE);
+        return (await cache.match(url.pathname)) || fetch(event.request);
+      })()
     );
   }
 });

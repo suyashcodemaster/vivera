@@ -208,6 +208,7 @@ export interface LoanSummaryDto {
 }
 
 export interface AdminOverviewDto {
+  offlineEnabled?: boolean;
   sales: SalesState;
   doors: boolean;
   domain: string | null;

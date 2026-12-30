@@ -157,6 +157,7 @@ export function createLoanInTx(
       `SELECT t.id, c.seat
        FROM tickets t
        JOIN claims c ON c.id = t.claim
+       JOIN payments p ON p.pid = t.pid AND p.refunded = 0
        LEFT JOIN admissions a ON a.ticket = t.id
        WHERE t.revoked_ms IS NULL
          AND c.state = 'CONFIRMED'
@@ -288,6 +289,8 @@ export async function syncLoanEvents(
   if (!loan) {
     throw new HttpError('NOT_FOUND', 'Loan not found.', 404);
   }
+  if (loan.uid !== adminUid)
+    throw new HttpError('FORBIDDEN', 'Sign in as the organizer who enrolled this device.', 403);
   if (loan.returned_ms !== null) {
     throw new HttpError('LOAN_CONFLICT', 'Loan is already closed and returned.', 409);
   }
@@ -313,6 +316,8 @@ export async function syncLoanEvents(
         loanId,
       )
       .one();
+    if (freshLoan.returned_ms !== null)
+      throw new HttpError('LOAN_CONFLICT', 'Gate already returned.', 409);
     const snapshot = JSON.parse(freshLoan.snapshot) as FrozenSnapshot;
     const memberSet = new Set(snapshot.items.map((i) => i.ticketId));
 
@@ -324,7 +329,7 @@ export async function syncLoanEvents(
       const ev = input.events[idx];
       const digest = eventHashes[idx];
 
-      if (ev.loanId !== loanId || ev.gate !== freshLoan.gate) {
+      if (ev.seq !== input.from + idx || ev.loanId !== loanId || ev.gate !== freshLoan.gate) {
         openOrReopenCase(
           storage.sql,
           `OFFLINE_GATE_MISMATCH:${loanId}:${ev.seq}`,
@@ -404,6 +409,35 @@ export async function syncLoanEvents(
       }
 
       const estimatedServerMs = ev.wallMs + ev.offsetMs;
+      if (ev.ticketId && !memberSet.has(ev.ticketId)) {
+        openOrReopenCase(
+          storage.sql,
+          'OFFLINE_UNKNOWN:' + ev.eid,
+          'OFFLINE_CONFLICT',
+          loanId,
+          nowMs,
+          'Unknown pass in gate evidence.',
+        );
+        conflicts++;
+        break;
+      }
+      if (
+        ev.decision === 'ADMIT' &&
+        (estimatedServerMs < freshLoan.started_ms - MAX_CLOCK_SKEW_MS ||
+          estimatedServerMs >= freshLoan.end_ms ||
+          estimatedServerMs > nowMs + MAX_CLOCK_SKEW_MS)
+      ) {
+        // Preserve physical acceptance evidence even for a suspect device clock.
+        openOrReopenCase(
+          storage.sql,
+          'OFFLINE_TIME:' + ev.eid,
+          'OFFLINE_CONFLICT',
+          loanId,
+          nowMs,
+          'Passage recorded outside the authorized shift. Verify in person.',
+        );
+        conflicts++;
+      }
       storage.sql.exec(
         `INSERT INTO scans(eid, ticket, uid, gate, source, decision, observed_ms, received_ms, loan, seq, offset_ms, uptime_ms, evidence)
          VALUES(?, ?, ?, ?, 'OFFLINE', ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -424,12 +458,12 @@ export async function syncLoanEvents(
       if (ev.decision === 'ADMIT' && ev.ticketId) {
         // Check if ticket was revoked after snapshot freeze
         const t = storage.sql
-          .exec<{ revoked_ms: number | null }>(
-            'SELECT revoked_ms FROM tickets WHERE id = ?',
+          .exec<{ revoked_ms: number | null; refunded: number }>(
+            'SELECT t.revoked_ms, p.refunded FROM tickets t JOIN payments p ON p.pid = t.pid WHERE t.id = ?',
             ev.ticketId,
           )
           .toArray()[0];
-        if (t?.revoked_ms !== null) {
+        if (!t || t.revoked_ms !== null || t.refunded > 0) {
           openOrReopenCase(
             storage.sql,
             `OFFLINE_POST_FREEZE_REFUND:${ev.ticketId}`,
@@ -498,6 +532,8 @@ export async function returnLoan(
   if (!loan) {
     throw new HttpError('NOT_FOUND', 'Loan not found.', 404);
   }
+  if (loan.uid !== adminUid)
+    throw new HttpError('FORBIDDEN', 'Sign in as the organizer who enrolled this device.', 403);
   const ok = await verifyDeviceSignature(
     loan.device_key,
     [1, 'return', loanId, input.finalSeq],

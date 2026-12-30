@@ -9,12 +9,32 @@ import type {
   ScanResult,
 } from '../shared/contract.ts';
 import { parseCanonicalQr } from '../shared/validation.ts';
-import { apiFetch, newIdempotencyKey } from './api.ts';
+import { ApiClientError, apiFetch, newIdempotencyKey } from './api.ts';
 
 const DB_NAME = 'vivera-custody-v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+const appVersion = import.meta.env.PUBLIC_VIVERA_BUILD ?? 'dev';
+const bootId = crypto.randomUUID();
 
-interface CustodyMeta {
+export interface Setup {
+  gate: Gate;
+  key: string;
+  privateKey: CryptoKey;
+  publicJwk: JsonWebKey;
+  salt: string;
+  pinHashHex: string;
+  loanId?: string;
+  dispatched?: boolean;
+}
+
+export interface CustodyMeta {
+  salt?: string;
+  failures?: number;
+  retryMs?: number;
+  handedOff?: boolean;
+  admitted?: number;
+  members?: number;
+  conflicts?: number;
   loanId: string;
   gate: Gate;
   endMs: number;
@@ -64,9 +84,12 @@ async function sha256Hex(input: string): Promise<string> {
     .join('');
 }
 
+let connection: Promise<IDBPDatabase> | undefined;
 async function openCustodyDb(): Promise<IDBPDatabase> {
-  return openDB(DB_NAME, DB_VERSION, {
+  return (connection ??= openDB(DB_NAME, DB_VERSION, {
     upgrade(db) {
+      if (!db.objectStoreNames.contains('setup')) db.createObjectStore('setup');
+
       if (!db.objectStoreNames.contains('meta')) {
         db.createObjectStore('meta', { keyPath: 'loanId' });
       }
@@ -80,7 +103,7 @@ async function openCustodyDb(): Promise<IDBPDatabase> {
         db.createObjectStore('outbox', { keyPath: 'seq' });
       }
     },
-  });
+  }));
 }
 
 async function signTuple(privateKey: CryptoKey, tuple: unknown[]): Promise<string> {
@@ -94,20 +117,69 @@ async function signTuple(privateKey: CryptoKey, tuple: unknown[]): Promise<strin
   return bytesToBase64Url(new Uint8Array(sig));
 }
 
-export async function isOfflineCustodyReady(): Promise<{
-  ok: boolean;
-  reasons: string[];
-}> {
-  const reasons: string[] = [];
-  if (!window.isSecureContext) reasons.push('HTTPS secure context required.');
-  if (!navigator.mediaDevices?.getUserMedia) reasons.push('Camera API unavailable.');
-  if (!('indexedDB' in window)) reasons.push('IndexedDB unavailable.');
-  if (!('locks' in navigator)) reasons.push('Web Locks API unavailable.');
-  if ('storage' in navigator && typeof navigator.storage.persist === 'function') {
-    const persisted = await navigator.storage.persist();
-    if (!persisted) reasons.push('Persistent storage grant was denied.');
+// A supervisor PIN is a device screen lock. Online admin checks and signed
+// commands remain mandatory for enrollment, reconciliation and return.
+async function pinVerifier(pin: string, salt: string) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, [
+    'deriveBits',
+  ]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 600_000 },
+    key,
+    256,
+  );
+  return bytesToBase64Url(new Uint8Array(bits));
+}
+
+async function prepareShell() {
+  if (
+    !window.isSecureContext ||
+    !navigator.mediaDevices?.getUserMedia ||
+    !navigator.locks ||
+    !navigator.serviceWorker ||
+    !navigator.storage?.persist
+  )
+    throw new Error(
+      'Use a dedicated device with HTTPS, camera, persistent storage and browser locks.',
+    );
+  if (!(await navigator.storage.persist()))
+    throw new Error('Allow persistent storage on this device before assigning a gate.');
+  const camera = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: 'environment' } },
+    audio: false,
+  });
+  camera.getTracks().forEach((t) => t.stop());
+  const registration = await navigator.serviceWorker.register('/scan-sw.js', {
+    scope: '/scan',
+    updateViaCache: 'none',
+  });
+  const worker = registration.installing ?? registration.active;
+  if (!worker) throw new Error('Scanner cache unavailable. Reconnect and retry.');
+  if (worker.state !== 'activated') {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => finish(false), 20000);
+      function finish(ok: boolean) {
+        clearTimeout(timer);
+        worker?.removeEventListener('statechange', check);
+        if (ok) resolve();
+        else
+          reject(
+            new Error(
+              'Could not install the offline scanner. Close other scanner tabs and reload.',
+            ),
+          );
+      }
+      function check() {
+        if (worker?.state === 'activated') finish(true);
+        else if (worker?.state === 'redundant') finish(false);
+      }
+      worker.addEventListener('statechange', check);
+      check();
+    });
   }
-  return { ok: reasons.length === 0, reasons };
+  if (!(await caches.has('vivera-scan-' + appVersion)))
+    throw new Error('Scanner version changed. Reload before assigning this gate.');
 }
 
 export async function getActiveLoanMeta(): Promise<CustodyMeta | null> {
@@ -116,45 +188,117 @@ export async function getActiveLoanMeta(): Promise<CustodyMeta | null> {
   return all[0] ?? null;
 }
 
-export async function verifySupervisorPin(meta: CustodyMeta, pin: string): Promise<boolean> {
-  const candidate = await sha256Hex(`${meta.loanId}|${pin}`);
-  return candidate === meta.pinHashHex;
+export async function getSetup(): Promise<Setup | undefined> {
+  return (await openCustodyDb()).get('setup', 'pending');
+}
+
+async function updateMeta(loanId: string, update: (record: CustodyMeta) => void) {
+  const db = await openCustodyDb();
+  const tx = db.transaction('meta', 'readwrite', { durability: 'strict' });
+  const current = (await tx.store.get(loanId)) as CustodyMeta | undefined;
+  if (!current)
+    throw new Error('Missing local gate list. Stop scanning and contact the organizer.');
+  update(current);
+  await tx.store.put(current);
+  await tx.done;
+  return current;
+}
+export async function setHandoff(id: string, handedOff: boolean) {
+  return updateMeta(id, (m) => {
+    m.handedOff = handedOff;
+  });
+}
+export function scanBlock(meta: CustodyMeta) {
+  if (meta.sealed) return 'This gate list is sealed. Finish returning it online.';
+  if (meta.appVersion !== appVersion)
+    return 'Scanner version changed. Stop scanning and return the gate online.';
+  if (!meta.privateKey) return 'Device key missing. Stop scanning and call the supervisor.';
+  if (Date.now() + meta.offsetMs >= meta.endMs)
+    return 'Shift expired. Sync and return this gate online.';
+  if (Date.now() < meta.lastWallMs - 10_000)
+    return 'Device clock moved backwards. Contact the supervisor.';
+  return '';
+}
+export async function unlockScanner(meta: CustodyMeta, pin: string): Promise<CustodyMeta> {
+  const blocked = scanBlock(meta);
+  if (blocked) throw new Error(blocked);
+  const wait = (meta.retryMs ?? 0) - Date.now();
+  if (wait > 0) throw new Error('Try again in ' + Math.ceil(wait / 1000) + ' seconds.');
+  const candidate = meta.salt
+    ? await pinVerifier(pin, meta.salt)
+    : await sha256Hex(meta.loanId + '|' + pin);
+  const correct = candidate === meta.pinHashHex;
+  const result = await updateMeta(meta.loanId, (current) => {
+    if (!current.handedOff || current.sealed)
+      throw new Error('Sign out of the organizer account before unlocking.');
+    current.failures = correct ? 0 : (current.failures ?? 0) + 1;
+    current.retryMs = correct ? 0 : Date.now() + Math.min(60, 2 ** (current.failures - 1)) * 1000;
+  });
+  if (!correct) throw new Error('Incorrect PIN. Wait before retrying.');
+  return result;
 }
 
 export async function enrollOfflineLoan(gate: Gate, supervisorPin: string): Promise<CustodyMeta> {
-  if (supervisorPin.trim().length < 4) {
-    throw new Error('Supervisor PIN must be at least 4 characters.');
+  if (await getActiveLoanMeta())
+    throw new Error('Return the current gate before starting another.');
+  const db = await openCustodyDb();
+  let draft = await getSetup();
+  if (!draft) {
+    if (!/^\d{6,12}$/.test(supervisorPin)) throw new Error('Choose a 6–12 digit supervisor PIN.');
+    await prepareShell();
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, [
+      'sign',
+      'verify',
+    ]);
+    const { kty, crv, x, y } = await crypto.subtle.exportKey('jwk', pair.publicKey);
+    const salt = crypto.randomUUID();
+    draft = {
+      gate,
+      key: newIdempotencyKey(),
+      privateKey: pair.privateKey,
+      publicJwk: { kty, crv, x, y },
+      salt,
+      pinHashHex: await pinVerifier(supervisorPin, salt),
+    };
+    // Persist the non-extractable key and the original command BEFORE taking
+    // authority. Retrying after a lost response must never create another key.
+    const tx = db.transaction('setup', 'readwrite', { durability: 'strict' });
+    await tx.store.add(draft, 'pending');
+    await tx.done;
   }
-  const readiness = await isOfflineCustodyReady();
-  if (!readiness.ok) {
-    throw new Error(readiness.reasons.join(' '));
+  if (!draft.loanId) {
+    const uncertain = draft.dispatched;
+    draft.dispatched = true;
+    await db.put('setup', draft, 'pending');
+    try {
+      const res = await apiFetch<LoanCreatedDto>('/api/admin/loans', {
+        method: 'POST',
+        body: { gate: draft.gate, deviceKey: draft.publicJwk },
+        idempotencyKey: draft.key,
+      });
+      draft.loanId = res.data.loanId;
+      await db.put('setup', draft, 'pending');
+    } catch (error) {
+      if (
+        !uncertain &&
+        error instanceof ApiClientError &&
+        error.status >= 400 &&
+        error.status < 500
+      )
+        await db.delete('setup', 'pending');
+      throw error;
+    }
   }
-
-  // Generate non-extractable ECDSA P-256 private key on-device
-  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, [
-    'sign',
-    'verify',
-  ]);
-  const publicJwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
-  const cleanPubJwk: JsonWebKey = {
-    kty: publicJwk.kty,
-    crv: publicJwk.crv,
-    x: publicJwk.x,
-    y: publicJwk.y,
-  };
-
-  // 1. Checkout gate loan
-  const loanRes = await apiFetch<LoanCreatedDto>('/api/admin/loans', {
-    method: 'POST',
-    body: { gate, deviceKey: cleanPubJwk },
-    idempotencyKey: newIdempotencyKey(),
-  });
-  const loan = loanRes.data;
-
-  // 2. Request frozen manifest with signed proof
+  const loan = { loanId: draft.loanId };
   const nonce = crypto.randomUUID();
   const sendMs = Date.now();
-  const manifestSig = await signTuple(pair.privateKey, [1, 'manifest', loan.loanId, nonce, sendMs]);
+  const manifestSig = await signTuple(draft.privateKey, [
+    1,
+    'manifest',
+    loan.loanId,
+    nonce,
+    sendMs,
+  ]);
   const manifestRes = await apiFetch<OfflineManifestDto>(
     `/api/admin/loans/${loan.loanId}/manifest`,
     {
@@ -165,7 +309,9 @@ export async function enrollOfflineLoan(gate: Gate, supervisorPin: string): Prom
   const recvMs = Date.now();
   const midpoint = Math.round((sendMs + recvMs) / 2);
   const offsetMs = manifestRes.data.serverMs - midpoint;
-  const pinHashHex = await sha256Hex(`${loan.loanId}|${supervisorPin}`);
+  const manifest = manifestRes.data;
+  if (manifest.loanId !== loan.loanId || manifest.gate !== draft.gate || manifest.items.length > 50)
+    throw new Error('Incorrect gate list. Keep the device locked.');
 
   const meta: CustodyMeta = {
     loanId: loan.loanId,
@@ -177,32 +323,30 @@ export async function enrollOfflineLoan(gate: Gate, supervisorPin: string): Prom
     ack: 0,
     sealed: false,
     lastWallMs: sendMs,
-    bootId: crypto.randomUUID(),
-    pinHashHex,
-    privateKey: pair.privateKey,
-    publicJwk: cleanPubJwk,
-    appVersion: import.meta.env.PUBLIC_VIVERA_BUILD ?? 'dev',
+    bootId,
+    salt: draft.salt,
+    pinHashHex: draft.pinHashHex,
+    privateKey: draft.privateKey,
+    publicJwk: draft.publicJwk,
+    appVersion,
+    members: manifest.items.length,
+    admitted: 0,
+    handedOff: false,
   };
 
-  const db = await openCustodyDb();
-  const tx = db.transaction(['meta', 'members', 'used', 'outbox'], 'readwrite', {
+  const tx = db.transaction(['setup', 'meta', 'members', 'used', 'outbox'], 'readwrite', {
     durability: 'strict',
   });
-  await tx.objectStore('meta').clear();
-  await tx.objectStore('members').clear();
-  await tx.objectStore('used').clear();
-  await tx.objectStore('outbox').clear();
-  await tx.objectStore('meta').put(meta);
-  for (const item of manifestRes.data.items) {
-    const rec: MemberRecord = { digest: item.digest, ticketId: item.ticketId, seat: item.seat };
-    await tx.objectStore('members').put(rec);
-  }
+  if (
+    (await tx.objectStore('meta').count()) ||
+    (await tx.objectStore('used').count()) ||
+    (await tx.objectStore('outbox').count())
+  )
+    throw new Error('Existing scan records found. Contact the supervisor.');
+  await tx.objectStore('meta').add(meta);
+  for (const item of manifest.items) await tx.objectStore('members').add(item);
+  await tx.objectStore('setup').delete('pending');
   await tx.done;
-
-  // Register dedicated scanner service worker scoped to /scan
-  if ('serviceWorker' in navigator) {
-    await navigator.serviceWorker.register('/scan-sw.js', { scope: '/scan' });
-  }
   return meta;
 }
 
@@ -232,19 +376,19 @@ export async function redeemOfflineQr(
   const metas = (await tx.objectStore('meta').getAll()) as CustodyMeta[];
   const meta = metas[0];
   if (!meta) {
-    tx.abort();
+    await tx.done;
     throw new Error('NOT_ENROLLED');
   }
-  const estServerMs = wallMs + meta.offsetMs;
-  if (meta.sealed || estServerMs >= meta.endMs || wallMs < meta.lastWallMs - 10_000) {
+  const blocked = scanBlock(meta);
+  if (
+    blocked ||
+    !meta.handedOff ||
+    (await tx.objectStore('members').count()) !== meta.members ||
+    (await tx.objectStore('used').count()) !== meta.admitted ||
+    (await tx.objectStore('outbox').count()) !== meta.seq
+  ) {
     await tx.done;
-    throw new Error(
-      meta.sealed
-        ? 'LOAN_SEALED'
-        : wallMs < meta.lastWallMs - 10_000
-          ? 'CLOCK_REGRESSED'
-          : 'LOAN_EXPIRED',
-    );
+    throw new Error(blocked || 'Gate list incomplete. Stop and contact the supervisor.');
   }
 
   const member = (await tx.objectStore('members').get(digest)) as MemberRecord | undefined;
@@ -274,7 +418,8 @@ export async function redeemOfflineQr(
         seq: meta.seq + 1,
         wallMs,
       };
-      await tx.objectStore('used').put(usedRec);
+      await tx.objectStore('used').add(usedRec);
+      meta.admitted = (meta.admitted ?? 0) + 1;
     }
   }
 
@@ -289,9 +434,9 @@ export async function redeemOfflineQr(
     wallMs,
     offsetMs: meta.offsetMs,
     uptimeMs,
-    bootId: meta.bootId,
+    bootId,
   };
-  await tx.objectStore('outbox').put(ev);
+  await tx.objectStore('outbox').add(ev);
   meta.seq = nextSeq;
   meta.lastWallMs = wallMs;
   await tx.objectStore('meta').put(meta);
@@ -311,11 +456,16 @@ export async function syncOfflineOutbox(): Promise<{
 
   let totalConflicts = 0;
   while (true) {
-    const allOutbox = (await db.getAll('outbox')) as OfflineEventDto[];
-    const unsent = allOutbox
-      .filter((e) => e.seq > meta.ack)
-      .sort((a, b) => a.seq - b.seq)
-      .slice(0, 25);
+    const unsent = (await db.getAll(
+      'outbox',
+      IDBKeyRange.lowerBound(meta.ack + 1),
+      25,
+    )) as OfflineEventDto[];
+    if (
+      unsent.some((event, i) => event.seq !== meta.ack + 1 + i || event.loanId !== meta.loanId) ||
+      (!unsent.length && meta.ack !== meta.seq)
+    )
+      throw new Error('Scan history has a gap. Stop and contact the supervisor.');
     if (unsent.length === 0) {
       return { ack: meta.ack, conflicts: totalConflicts, pending: 0 };
     }
@@ -326,12 +476,18 @@ export async function syncOfflineOutbox(): Promise<{
       body: { from, events: unsent, signature: sig },
     });
     totalConflicts += res.data.conflicts;
+    const last = unsent[unsent.length - 1].seq;
+    if (!Number.isInteger(res.data.ack) || res.data.ack < meta.ack || res.data.ack > last)
+      throw new Error('Unexpected server response. Keep this scanner locked.');
     meta.ack = res.data.ack;
-    await db.put('meta', meta);
-    if (res.data.ack < unsent[unsent.length - 1].seq) {
-      const remaining = allOutbox.filter((e) => e.seq > meta.ack).length;
-      return { ack: meta.ack, conflicts: totalConflicts, pending: remaining };
-    }
+    await updateMeta(meta.loanId, (m) => {
+      m.ack = Math.max(m.ack, meta.ack);
+      m.conflicts = (m.conflicts ?? 0) + res.data.conflicts;
+    });
+    if (meta.ack < last)
+      throw new Error(
+        'Server stopped at scan ' + meta.ack + '. Resolve the conflict with the supervisor.',
+      );
   }
 }
 
@@ -342,8 +498,9 @@ export async function sealAndReturnLoan(): Promise<{ returnedMs: number; ack: nu
 
   // Irreversibly seal local scanning first
   if (!meta.sealed) {
-    meta.sealed = true;
-    await db.put('meta', meta);
+    await updateMeta(meta.loanId, (m) => {
+      m.sealed = true;
+    });
   }
 
   const syncRes = await syncOfflineOutbox();
@@ -360,6 +517,8 @@ export async function sealAndReturnLoan(): Promise<{ returnedMs: number; ack: nu
     },
   );
 
+  if (res.data.loanId !== meta.loanId || res.data.ack !== meta.seq)
+    throw new Error('Return unconfirmed. Retry on this device.');
   // Clear local scanner lists only after verified server return
   const tx = db.transaction(['meta', 'members', 'used', 'outbox'], 'readwrite', {
     durability: 'strict',
@@ -370,5 +529,8 @@ export async function sealAndReturnLoan(): Promise<{ returnedMs: number; ack: nu
   await tx.objectStore('outbox').clear();
   await tx.done;
 
+  const registration = await navigator.serviceWorker.getRegistration('/scan');
+  if (registration && new URL(registration.scope).pathname === '/scan')
+    await registration.unregister();
   return { returnedMs: res.data.returnedMs, ack: res.data.ack };
 }

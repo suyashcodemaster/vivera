@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ApiClientError, apiFetch, errorMessage, redirectIfUnauthorized } from '../client/api.ts';
+import { ApiClientError, apiFetch } from '../client/api.ts';
+import { redeemOfflineQr, type CustodyMeta } from '../client/custody.ts';
 import { GateCamera } from '../client/camera.ts';
 import type { Gate, MeDto, ScanResponseDto, ScanResult } from '../shared/contract.ts';
 import { formatIstDateTime } from '../shared/clock.ts';
@@ -34,11 +35,34 @@ const VERDICT_META: Record<ScanResult, { title: string; icon: string; fallback: 
   },
 };
 
-export function Scanner() {
-  const [me, setMe] = useState<MeDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [denied, setDenied] = useState(false);
-  const [gate, setGate] = useState<Gate>(1);
+interface ConsoleProps {
+  me: MeDto | null;
+  device: CustodyMeta | null;
+  onLock: () => void;
+  onSetup: (gate: Gate) => void;
+  onRecord: () => void;
+  mayEnroll: boolean;
+}
+
+interface PendingIdentity {
+  eid: string;
+  gate: Gate;
+  digest: string;
+}
+export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }: ConsoleProps) {
+  const custodyActive = !!device;
+  const [gate, setGate] = useState<Gate>(device?.gate ?? me?.gate ?? 1);
+  const storageKey = 'vivera.pending-scan.' + (me?.uid ?? '');
+  const [recovered, setRecovered] = useState<PendingIdentity | null>(() => {
+    if (device) return null;
+    try {
+      return JSON.parse(sessionStorage.getItem(storageKey) ?? 'null');
+    } catch {
+      return null;
+    }
+  });
+  const submitting = useRef(false);
+  const verdict = useRef(false);
   const [cameraOn, setCameraOn] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
   const [manualQr, setManualQr] = useState('');
@@ -46,97 +70,104 @@ export function Scanner() {
   const [pending, setPending] = useState<PendingScan | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [custodyActive, setCustodyActive] = useState(false);
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  // The stream outlives renders, a gate switch and pending scan recovery.
+  const submitLatest = useRef(submitScan);
+  submitLatest.current = submitScan;
   const cameraRef = useRef<GateCamera | null>(null);
 
+  useEffect(() => () => cameraRef.current?.stop(), []);
   useEffect(() => {
-    let active = true;
-    apiFetch<MeDto>('/api/me')
-      .then((res) => {
-        if (!active) return;
-        if (res.data.role !== 'GATE' && res.data.role !== 'ADMIN') {
-          setDenied(true);
-          return;
-        }
-        setMe(res.data);
-        if (res.data.gate === 1 || res.data.gate === 2) {
-          setGate(res.data.gate);
-        }
-      })
-      .catch((e) => {
-        if (redirectIfUnauthorized(e, '/scan')) return;
-        setErr(errorMessage(e, 'Unable to load gate account.'));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    if (recovered) setGate(recovered.gate);
+  }, [recovered]);
 
-    return () => {
-      active = false;
-      cameraRef.current?.stop();
-    };
-  }, []);
+  function clearPending() {
+    if (!device) sessionStorage.removeItem(storageKey);
+    setPending(null);
+    setRecovered(null);
+  }
 
   async function submitScan(qr: string, existingPending?: PendingScan) {
     const trimmed = qr.trim();
-    if (!trimmed) return;
-    const scanReq: PendingScan = existingPending ?? { eid: crypto.randomUUID(), gate, qr: trimmed };
-    setPending(scanReq);
+    if (submitting.current || (verdict.current && !existingPending)) return;
+    if (!trimmed || trimmed.length > 160) {
+      cameraRef.current?.resume();
+      setErr('Invalid QR. Check the printed pass.');
+      return;
+    }
+    submitting.current = true;
+    cameraRef.current?.pause();
     setBusy(true);
     setErr(null);
-
+    setResult(null);
+    const req = existingPending ?? {
+      eid: recovered?.eid ?? crypto.randomUUID(),
+      gate: recovered?.gate ?? gate,
+      qr: trimmed,
+    };
     try {
-      if (custodyActive) {
-        const { redeemOfflineQr } = await import('../client/custody.ts');
+      if (device) {
         const out = await redeemOfflineQr(trimmed);
-        setResult({
-          eid: scanReq.eid,
-          result: out.result,
-          seat: out.seat,
-          gate: out.gate,
-        });
-        setPending(null);
+        setResult({ eid: req.eid, result: out.result, seat: out.seat, gate: out.gate });
+        verdict.current = true;
+        onRecord();
         return;
       }
-
-      const res = await apiFetch<ScanResponseDto>('/api/scans', {
-        method: 'POST',
-        body: { eid: scanReq.eid, gate: scanReq.gate, qr: scanReq.qr },
-      });
+      // Persist only the operation ID, gate and a one-way match for a rescan.
+      // Raw bearer codes never survive a page reload.
+      const digest = Array.from(
+        new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(trimmed))),
+      ).join('.');
+      if (recovered && recovered.digest !== digest)
+        throw new Error('Present the same pass to recover the previous decision.');
+      sessionStorage.setItem(storageKey, JSON.stringify({ eid: req.eid, gate: req.gate, digest }));
+      setPending(req);
+      const res = await apiFetch<ScanResponseDto>('/api/scans', { method: 'POST', body: req });
+      clearPending();
+      verdict.current = true;
       setResult(res.data);
-      setPending(null);
-      if (navigator.vibrate) {
-        navigator.vibrate(res.data.result === 'ADMIT' ? 60 : [80, 40, 80]);
-      }
+      navigator.vibrate?.(res.data.result === 'ADMIT' && !res.data.replay ? 60 : [80, 40, 80]);
     } catch (e) {
-      if (e instanceof ApiClientError && (e.code === 'NETWORK_ERROR' || e.status >= 500)) {
+      if (
+        e instanceof ApiClientError &&
+        (e.status === 0 || e.status >= 500 || e.code === 'SERVICE_UNAVAILABLE')
+      ) {
         setResult({
-          eid: scanReq.eid,
+          eid: req.eid,
           result: 'NO_CONNECTION',
-          message: 'Reply lost. Confirm whether guest passed, then retry this exact scan.',
+          message: 'Reply lost. Confirm whether this guest passed before retrying.',
         });
+        verdict.current = true;
       } else {
-        setErr(errorMessage(e, 'Scan failed.'));
-        setPending(null);
+        if (e instanceof ApiClientError && !recovered && !existingPending) clearPending();
+        setErr(e instanceof Error ? e.message : 'Unable to record this scan. Do not admit.');
+        cameraRef.current?.resume();
       }
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
 
   async function onStartCamera() {
     setErr(null);
-    if (!videoRef.current) return;
+    if (!videoRef.current || cameraRef.current || verdict.current) return;
     const cam = new GateCamera();
     cameraRef.current = cam;
     try {
       await cam.start(videoRef.current, (qr) => {
-        void submitScan(qr);
+        void submitLatest.current(qr);
       });
+      if (cameraRef.current !== cam) {
+        cam.stop();
+        return;
+      }
       setCameraOn(true);
       setTorchSupported(cam.hasTorch());
     } catch {
+      cam.stop();
+      cameraRef.current = null;
       setErr('Camera access denied or unavailable. Use manual QR paste or send guest to desk.');
       setCameraOn(false);
     }
@@ -150,10 +181,18 @@ export function Scanner() {
   }
 
   function onNextGuest() {
-    setResult(null);
-    setPending(null);
-    setManualQr('');
+    if (
+      (recovered || pending) &&
+      !confirm(
+        'Only continue after the supervisor checks whether the previous guest entered. Clear the pending scan?',
+      )
+    )
+      return;
+    verdict.current = false;
     setErr(null);
+    setResult(null);
+    clearPending();
+    setManualQr('');
     cameraRef.current?.resume();
   }
 
@@ -164,32 +203,6 @@ export function Scanner() {
     } catch {
       setTorchSupported(false);
     }
-  }
-
-  async function onCheckOfflineMode() {
-    try {
-      const { getActiveLoanMeta } = await import('../client/custody.ts');
-      const meta = await getActiveLoanMeta();
-      if (meta && !meta.sealed) {
-        setCustodyActive(true);
-        setGate(meta.gate);
-        setErr(`Offline custody active for Gate ${meta.gate}. Scans use local ledger.`);
-      } else {
-        setErr('No active offline scanner loan enrolled on this device.');
-      }
-    } catch {
-      setErr('Offline custody storage unavailable in this browser.');
-    }
-  }
-
-  if (loading) return <div class="skeleton" aria-busy="true" style="min-height:280px" />;
-
-  if (denied) {
-    return (
-      <div class="notice notice-bad">
-        Gate volunteer or organizer access is required to scan passes. <a href="/">Home</a>
-      </div>
-    );
   }
 
   const meta = result ? VERDICT_META[result.result] : null;
@@ -207,6 +220,7 @@ export function Scanner() {
           <select
             class="input"
             aria-label="Active gate"
+            disabled={busy || !!result || !!recovered}
             style="width:auto;min-height:48px"
             value={String(gate)}
             onChange={(e) => setGate(Number((e.target as HTMLSelectElement).value) as Gate)}
@@ -217,6 +231,12 @@ export function Scanner() {
         )}
       </div>
 
+      {recovered && !result && (
+        <div role="alert" class="notice notice-warn">
+          Previous scan unresolved. Check whether the guest passed, then rescan the same pass at
+          Gate {recovered.gate}.
+        </div>
+      )}
       {err && (
         <div class="notice notice-warn" role="alert">
           {err}
@@ -238,15 +258,15 @@ export function Scanner() {
 
       <section
         class="scan-result-panel"
-        data-result={result?.result ?? 'IDLE'}
+        data-result={result?.replay ? 'REVIEW' : (result?.result ?? 'IDLE')}
         role="status"
         aria-live="assertive"
       >
         {result && meta ? (
           <>
             <div class="scan-verdict">
-              <span aria-hidden="true">{meta.icon}</span>{' '}
-              {result.replay ? `${meta.title} (REPLAY)` : meta.title}
+              <span aria-hidden="true">{result.replay ? '↺' : meta.icon}</span>{' '}
+              {result.replay ? 'REPLAY' : meta.title}
             </div>
             {(result.seat || result.gate) && (
               <div class="scan-detail">
@@ -254,7 +274,11 @@ export function Scanner() {
               </div>
             )}
             <p class="scan-sub">
-              {result.message ?? meta.fallback}
+              {result.replay
+                ? 'Earlier result: ' +
+                  meta.title +
+                  '. Verify actual passage. Never admit a second guest.'
+                : (result.message ?? meta.fallback)}
               {result.result === 'ALREADY' && result.firstMs
                 ? ` First admitted: ${formatIstDateTime(result.firstMs)}.`
                 : ''}
@@ -325,6 +349,7 @@ export function Scanner() {
           id="manual-qr"
           class="input"
           value={manualQr}
+          maxLength={160}
           placeholder="VV1.1...."
           autoComplete="off"
           onInput={(e) => setManualQr((e.target as HTMLInputElement).value)}
@@ -332,23 +357,34 @@ export function Scanner() {
         <button
           type="submit"
           class="btn btn-secondary btn-gate"
-          disabled={busy || !manualQr.trim()}
+          disabled={busy || !!result || !manualQr.trim()}
         >
           Verify code
         </button>
       </form>
 
+      {device && (
+        <button type="button" disabled={busy} class="btn btn-secondary btn-gate" onClick={onLock}>
+          Lock scanner
+        </button>
+      )}
       {me?.role === 'ADMIN' && (
-        <div class="row-wrap" style="border-top:1px solid var(--rule-dark);padding-top:12px">
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            onClick={() => void onCheckOfflineMode()}
-          >
-            Check offline loan custody
-          </button>
-          <a class="btn btn-secondary btn-sm" href="/ops">
-            Exit to ops
+        <div class="stack-3">
+          {mayEnroll ? (
+            <button
+              class="btn btn-primary"
+              disabled={busy || !!pending || !!recovered || !!result}
+              onClick={() => onSetup(gate)}
+            >
+              Prepare Gate {gate} for offline entry
+            </button>
+          ) : (
+            <p class="scan-sub">
+              Offline setup requires an enabled deployment, finalized sales and open doors.
+            </p>
+          )}
+          <a class="btn btn-secondary" href="/ops">
+            Exit to operations
           </a>
         </div>
       )}

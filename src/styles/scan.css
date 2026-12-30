@@ -109,3 +109,39 @@
     grid-template-columns: 1fr;
   }
 }
+
+.shift-panel {
+  background: var(--ink-soft);
+  color: var(--paper);
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid var(--rule-dark);
+  border-radius: 16px;
+}
+.shift-panel h2 {
+  font: 400 3rem/1 var(--font-display);
+  margin: 0;
+}
+.shift-panel p {
+  margin: 0;
+  line-height: 1.55;
+}
+.shift-panel .input {
+  color: var(--ink);
+  background: var(--white);
+}
+.shift-totals {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.scan-wrap .btn {
+  white-space: normal;
+  min-height: 48px;
+  text-align: center;
+}
+.scan-wrap .notice {
+  overflow-wrap: anywhere;
+}

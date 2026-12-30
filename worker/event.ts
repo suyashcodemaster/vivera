@@ -1225,7 +1225,10 @@ export class ViveraEvent extends DurableObject<Env> {
       const nowMs = this.nowMs();
       this.runDueAndNotify(nowMs);
       this.requireAdmin(uid);
-      const data = getAdminOverviewInTx(this.ctx.storage.sql, nowMs);
+      const data = {
+        ...getAdminOverviewInTx(this.ctx.storage.sql, nowMs),
+        offlineEnabled: this.env.OFFLINE_GATES === 'true',
+      };
       const avail = getAvailabilityDto(this.ctx.storage.sql, nowMs);
       return { data, rev: avail.rev, nowMs };
     });
