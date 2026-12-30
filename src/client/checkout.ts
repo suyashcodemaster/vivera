@@ -63,10 +63,15 @@ export function loadRazorpayScript(): Promise<void> {
   return scriptLoadPromise;
 }
 
+// Separate BroadcastChannel instances in the same document also hear each
+// other. Identify the document so the checkout never warns about itself.
+let documentId: string | undefined;
+
 function broadcastCheckoutState(open: boolean, claimId: string): void {
   try {
     const bc = new BroadcastChannel('vivera-checkout');
-    bc.postMessage({ type: open ? 'open' : 'close', claimId, atMs: Date.now() });
+    documentId ??= crypto.randomUUID();
+    bc.postMessage({ type: open ? 'open' : 'close', claimId, atMs: Date.now(), documentId });
     bc.close();
   } catch {
     // Ignore
@@ -79,6 +84,7 @@ export function subscribeCheckoutState(
   try {
     const bc = new BroadcastChannel('vivera-checkout');
     bc.onmessage = (ev) => {
+      if (documentId && documentId === ev.data?.documentId) return;
       if (ev.data?.claimId && (ev.data.type === 'open' || ev.data.type === 'close')) {
         onMessage({ open: ev.data.type === 'open', claimId: String(ev.data.claimId) });
       }
