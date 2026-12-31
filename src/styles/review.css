@@ -124,3 +124,14 @@
   text-decoration-thickness: 3px;
   text-underline-offset: 5px;
 }
+
+/* Keep the gold controls legible under the shared primary-button hover effect. */
+.review-control .btn-primary:hover:not(:disabled),
+.scan-wrap .btn-primary:hover:not(:disabled),
+.review-control .btn-secondary:hover:not(:disabled) {
+  background: var(--white);
+  color: var(--ink);
+}
+.review-control :focus-visible {
+  outline-color: var(--white);
+}

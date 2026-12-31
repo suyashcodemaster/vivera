@@ -25,6 +25,12 @@ After signing in through the invitation, use the **Operations** and **Scanner** 
 
 The shared dashboard shows seat-level activity without names, emails, QR codes, references or payment IDs. The invitation grants no public permissions. Reviewers cannot change sales, assign staff, reconcile money or take a gate offline. The private scanner uses the regular online admission rules with a separate signing key. Images are decoded on the device. Offline gate custody requires finalized sales, so it stays outside this shared booking exercise.
 
+### Hosted check-in evidence
+
+On 31 December 2026, a verified reviewer booked J10 through hosted Razorpay Test Mode. The dashboard showed the ₹199 payment. With the doors closed the scanner refused entry. With test doors open, Gate 1 redirected J10 to Gate 2. Decoding the downloaded PNG admitted the ticket there. Feeding the same image through a simulated camera stream returned **ALREADY USED**. Operations recorded one admission. Test doors were closed again. The sample stays in the review room so another reviewer can inspect the record. An admitted seat is never resold.
+
+The public inventory remained in preview with 100 free seats and closed doors. Separately, automated browser tests booked E04 in two local inventories. Each scanner rejected the other inventory’s QR and accepted its own.
+
 ## Optional local regression checks
 
 1. [Sign in](https://vivera.pages.dev/login?next=/seats) with your own account. Explore the seating chart and [preview F04](https://vivera.pages.dev/seats?seat=F04). Public checkout is intentionally closed.

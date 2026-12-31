@@ -59,6 +59,7 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
   const imageInput = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const resultPanel = useRef<HTMLElement>(null);
+  const gateControl = useRef<HTMLSelectElement>(null);
   const [recovered, setRecovered] = useState<PendingIdentity | null>(() => {
     if (device) return null;
     try {
@@ -230,6 +231,12 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
     setResult(null);
     clearPending();
     setManualQr('');
+    if (reviewing && !cameraOn) {
+      requestAnimationFrame(() => {
+        gateControl.current?.focus({ preventScroll: true });
+        gateControl.current?.scrollIntoView({ block: 'nearest' });
+      });
+    }
     cameraRef.current?.resume();
   }
 
@@ -256,6 +263,7 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
         {(me?.role === 'ADMIN' || reviewing) && !custodyActive && (
           <select
             class="input"
+            ref={gateControl}
             aria-label="Active gate"
             disabled={busy || reading || !!result || !!recovered}
             style="width:auto;min-height:48px"

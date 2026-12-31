@@ -53,7 +53,10 @@ test('private invitation, payment retry, download and public separation', async 
   const text = await readFile(await (await csv).path(), 'utf8');
   expect(text).toContain('E04,1,19900,0,');
   expect(text).not.toMatch(/@|VV1\.|order_|pay_/);
-  await page.getByRole('button', { name: 'Open test doors' }).click();
+  const open = page.getByRole('button', { name: 'Open test doors' });
+  await open.hover();
+  await expect(open).toHaveCSS('background-color', 'rgb(255, 253, 246)');
+  await open.click();
   await expect(page.getByRole('heading', { name: 'Test doors open' })).toBeVisible();
   await page.getByRole('link', { name: 'Open gate scanner' }).click();
   await page.getByLabel('Active gate').selectOption('2');
