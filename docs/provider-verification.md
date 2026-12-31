@@ -13,6 +13,18 @@
 
 Reviewers share a separate pool of 100 seats. Anyone with the invitation can sign in, so keep it private. Reopen the original link on another device or after seven days. Access ends at midnight IST after 20 February 2027, or sooner if revoked. No local setup, organizer credentials or API keys are needed.
 
+## Verify operations and admission on the deployed site
+
+After signing in through the invitation, use the **Operations** and **Scanner** links in the private navigation. For a second device, open the same full invitation and sign in there. Another invited reviewer can act as gate staff with their own account. Keep the QR private until you are ready to check in.
+
+1. In **Operations**, search for your seat. Check the amount, gate and admission state. Download a filtered CSV if you want a record. Totals include earlier Test Mode captures and refunds.
+2. Choose **Open test doors** if closed. If you try scanning while closed, expect **DOORS CLOSED**. The test doors are shared, so coordinate with other reviewers before closing them.
+3. Open **Scanner**. Choose the opposite gate to the one printed on your pass. Use **Scan my pass**, **Scan saved image** with the PNG or **Start rear camera** with a pass on another screen. Expect **WRONG GATE** and no admission.
+4. Choose **Next guest**, switch to the printed gate and scan again. Expect **ADMIT**. Choose **Next guest** and repeat. Expect **ALREADY USED**. A pass can be admitted only once.
+5. Return to **Operations**. Check **Unique admissions**, your seat’s entry time and the recent scan history. Refresh or wait 15 seconds for another device’s changes. Close the test doors when your group finishes.
+
+The shared dashboard shows seat-level activity without names, emails, QR codes, references or payment IDs. The invitation grants no public permissions. Reviewers cannot change sales, assign staff, reconcile money or take a gate offline. The private scanner uses the regular online admission rules with a separate signing key. Images are decoded on the device. Offline gate custody requires finalized sales, so it stays outside this shared booking exercise.
+
 ## Optional local regression checks
 
 1. [Sign in](https://vivera.pages.dev/login?next=/seats) with your own account. Explore the seating chart and [preview F04](https://vivera.pages.dev/seats?seat=F04). Public checkout is intentionally closed.

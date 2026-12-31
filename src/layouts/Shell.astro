@@ -67,8 +67,30 @@ const nav = [
             <nav class="review-nav" aria-label="Private booking">
               {currentPath !== '/review' && currentPath !== '/review/login' && (
                 <>
-                  <a href="/review/seats">Seats</a>
-                  <a href="/review/ticket">My pass</a>
+                  <a
+                    href="/review/seats"
+                    aria-current={currentPath === '/review/seats' ? 'page' : undefined}
+                  >
+                    Seats
+                  </a>
+                  <a
+                    href="/review/ticket"
+                    aria-current={currentPath === '/review/ticket' ? 'page' : undefined}
+                  >
+                    My pass
+                  </a>
+                  <a
+                    href="/review/ops"
+                    aria-current={currentPath === '/review/ops' ? 'page' : undefined}
+                  >
+                    Operations
+                  </a>
+                  <a
+                    href="/review/scan"
+                    aria-current={currentPath === '/review/scan' ? 'page' : undefined}
+                  >
+                    Scanner
+                  </a>
                   <a href="/review/login">Account</a>
                 </>
               )}

@@ -11,7 +11,7 @@ import {
 export const REVIEW_NAME = 'vivera-review-v1';
 const GRANT = '__Secure-vivera-review';
 const ALLOWED =
-  /^\/api\/(?:session|availability|live|me|holds|queue(?:\/[a-f0-9-]+)?|orders|verify|recover|ticket)$/;
+  /^\/api\/(?:session|availability|live|me|holds|queue(?:\/[a-f0-9-]+)?|orders|verify|recover|ticket|operations|doors|scans)$/;
 
 function denied(): Response {
   return new Response(null, {
@@ -20,7 +20,7 @@ function denied(): Response {
   });
 }
 
-// This endpoint only grants access to the separate attendee routes.
+// This grant only covers the isolated review room. Administrative URLs stay blocked.
 // Every booking still needs an independently verified Firebase identity.
 export async function authorizeReview(
   request: Request,
@@ -84,6 +84,6 @@ export async function authorizeReview(
     );
   }
   if (!ALLOWED.test(path))
-    throw new HttpError('FORBIDDEN', 'Only attendee booking is available here.', 403);
+    throw new HttpError('FORBIDDEN', 'This action is unavailable in private review.', 403);
   return until;
 }

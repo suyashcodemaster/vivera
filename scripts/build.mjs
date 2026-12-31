@@ -128,8 +128,16 @@ function writeHeaders() {
       '/review/seats': authApiCsp,
       '/review/checkout': checkoutCsp,
       '/review/ticket': authApiCsp,
+      '/review/ops': authApiCsp,
+      '/review/scan': scanCsp,
     }).flatMap(([route, csp]) => [
       route,
+      ...(route === '/review/scan'
+        ? [
+            '  ! Permissions-Policy',
+            '  Permissions-Policy: camera=(self), microphone=(), geolocation=()',
+          ]
+        : []),
       '  ! Content-Security-Policy',
       `  Content-Security-Policy: ${csp}`,
       '  ! Cache-Control',
@@ -328,6 +336,8 @@ function writeBundleReport(buildId) {
     'review/seats.html',
     'review/checkout.html',
     'review/ticket.html',
+    'review/ops.html',
+    'review/scan.html',
     'login.html',
     'seats.html',
     'checkout.html',

@@ -18,7 +18,7 @@ Vivera handles reserved seating for a 100-seat concert, from picking a ₹199 se
 
 ## Verify the booking flow
 
-Public sales are in preview. **Invited reviewers can book entirely in their browser.** Open the private link supplied by the organizer, sign in, hold a seat and complete Razorpay Test Mode checkout. The [reviewer guide](docs/provider-verification.md) walks through the test bank, retry and QR download. Review bookings use their own 100 seats. Test passes cannot admit anyone to the public event.
+Public sales are in preview. **Invited reviewers can book entirely in their browser.** Open the private link supplied by the organizer, sign in, hold a seat and complete Razorpay Test Mode checkout. Open **Operations** to find your payment and open the test doors. In **Scanner**, scan your saved pass, then try it again. The dashboard should show one admission. The [reviewer guide](docs/provider-verification.md) covers payment retries, camera and single-device testing. Reviewers share a separate 100-seat room. Its QR passes cannot admit anyone to the public event.
 
 In a local load test, 100 simultaneous requests for F04 produced one hold and 99 conflicts. In a separate run with 500 buyers, 100 got seats and 400 joined the queue. Database checks found no duplicate seats, duplicate buyers or invalid admissions. [See the verification results](docs/verification.md).
 

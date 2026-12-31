@@ -51,6 +51,9 @@ const VerifySchema = z
   .strict();
 const RecoverSchema = z.object({ claimId: z.string().regex(UUID_V4_RE) }).strict();
 const ProfileSchema = z.object({ name: z.string().min(1).max(60) }).strict();
+const ReviewDoorsSchema = z
+  .object({ ifRev: z.number().int().nonnegative(), doors: z.boolean() })
+  .strict();
 const ScanSchema = z
   .object({
     eid: z.string().regex(UUID_V4_RE),
@@ -554,6 +557,25 @@ export async function handleApiRequest(
       const { identity } = await requireAuth(false);
       await enforceRateLimit(env.READ_LIMIT, `ticket:${identity.uid}`);
       const res = await stub.rpcGetTicket(identity.uid);
+      return jsonOk(res.data, res.nowMs, res.rev);
+    }
+
+    if (review && method === 'GET' && path === '/api/operations') {
+      const { identity } = await requireAuth(true);
+      await enforceRateLimit(env.READ_LIMIT, 'review-ops:' + identity.uid);
+      const res = await stub.rpcReviewOperations(identity.uid);
+      return jsonOk(res.data, res.nowMs, res.rev);
+    }
+
+    if (review && method === 'PATCH' && path === '/api/doors') {
+      assertExactOrigin(request, origin);
+      assertViveraHeader(request);
+      const idem = requireIdempotencyKey(request);
+      const { identity } = await requireAuth(true);
+      await enforceRateLimit(env.WRITE_LIMIT, 'review-doors:' + identity.uid);
+      const body = parseOrThrow(ReviewDoorsSchema, await readJsonBounded(request));
+      const fp = await commandFingerprint(identity.uid, method, path, body);
+      const res = await stub.rpcReviewDoors(identity.uid, body, idem, fp);
       return jsonOk(res.data, res.nowMs, res.rev);
     }
 

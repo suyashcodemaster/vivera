@@ -1,0 +1,22 @@
+---
+import Shell from '../../layouts/Shell.astro';
+import AppLoading from '../../components/AppLoading.astro';
+import '../../styles/scan.css';
+import '../../styles/review.css';
+---
+
+<Shell title="Test gate scanner" theme="ink">
+  <section class="scan-wrap">
+    <h1 class="sr-only">Scan a private test pass</h1>
+    <div id="review-scan">
+      <AppLoading height={360} name="the test scanner">
+        Reconnect to check your test gate.
+      </AppLoading>
+    </div>
+  </section>
+  <script>
+    import { h, render } from 'preact';
+    import { ReviewScanner } from '../../islands/ReviewScanner.tsx';
+    render(h(ReviewScanner, null), document.getElementById('review-scan')!);
+  </script>
+</Shell>

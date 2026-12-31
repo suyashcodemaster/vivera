@@ -229,7 +229,7 @@ export function Pass() {
               </div>
               <p class="muted" style="margin:0;font-size:0.8125rem;max-width:44ch">
                 {reviewing
-                  ? 'Private test pass. This QR cannot be used for entry.'
+                  ? 'Test entry only. Open Operations to check your booking and open the test doors, then scan this pass. It cannot admit you to the public event.'
                   : 'Keep this QR private. Save the pass before you leave Wi-Fi.'}
               </p>
             </>
@@ -259,9 +259,20 @@ export function Pass() {
                 {saving ? 'Generating PNG…' : 'Save pass PNG'}
               </button>
             )}
-            <a class="btn btn-secondary" href={'/entry#gate-' + ticket.gate}>
-              Gate guide
-            </a>
+            {reviewing ? (
+              <>
+                <a class="btn btn-ink" href="/review/ops">
+                  Operations
+                </a>
+                <a class="btn btn-secondary" href="/review/scan">
+                  Scanner
+                </a>
+              </>
+            ) : (
+              <a class="btn btn-secondary" href={'/entry#gate-' + ticket.gate}>
+                Gate guide
+              </a>
+            )}
             <button type="button" class="btn btn-secondary" onClick={() => window.print()}>
               Print pass
             </button>

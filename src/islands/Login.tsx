@@ -42,7 +42,8 @@ export function Login() {
 
   const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   const next = sanitizeNextPath(params?.get('next'), '/seats');
-  const nextPath = reviewing && next !== '/checkout' && next !== '/ticket' ? '/seats' : next;
+  const nextPath =
+    reviewing && !['/checkout', '/ticket', '/ops', '/scan'].includes(next) ? '/seats' : next;
   const savedSeat = typeof window !== 'undefined' ? readSelectedSeat() : null;
   const localMode = import.meta.env.PUBLIC_VIVERA_LOCAL === 'true' && isLocalFixtureMode();
   const configured = hasFirebaseConfig();

@@ -28,6 +28,7 @@ async function request(
   opts: {
     id?: string;
     public?: boolean;
+    method?: string;
     body?: string;
     headers?: Record<string, string>;
     cfg?: Partial<Env>;
@@ -45,7 +46,7 @@ async function request(
       ...opts.headers,
     },
     body: opts.body,
-    method: opts.body !== undefined ? 'POST' : 'GET',
+    method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
   });
   return handleApiRequest(
     req,
@@ -171,12 +172,38 @@ it('requires both an invitation and a review session and rejects expired or revo
   for (const endpoint of [
     'admin/overview',
     'admin/settings',
-    'scans',
+    'admin/loans',
     'hooks/payments',
     'rehearsal/evidence',
   ]) {
     expect((await request('/api/review/' + endpoint, { cfg, headers: auth })).status).toBe(403);
   }
+  const op = '/api/review/operations';
+  expect((await request(op, { cfg, headers })).status).toBe(401);
+  expect((await request(op, { cfg: {}, headers: auth })).status).toBe(403);
+  const room = await request(op, { cfg, headers: auth });
+  expect(room.status).toBe(200);
+  const { data } = (await room.json()) as {
+    data: { overview: { doors: boolean; policyRev: number } };
+  };
+  expect(JSON.stringify(data)).not.toContain(uid);
+  const doors = (extra = {}) =>
+    request('/api/review/doors', {
+      cfg,
+      headers: auth,
+      method: 'PATCH',
+      body: JSON.stringify({
+        ifRev: data.overview.policyRev,
+        doors: !data.overview.doors,
+        ...extra,
+      }),
+    });
+  expect((await doors({ sales: 'FINAL' })).status).toBe(422);
+  expect((await doors({ domain: 'example.com' })).status).toBe(422);
+  expect((await doors()).status).toBe(200);
+  expect((await doors()).status).toBe(409);
+  expect((await request('/api/operations', { public: true, headers: auth })).ok).toBe(false);
+  expect((await request('/api/review/scans', { cfg, headers, body: '{}' })).status).toBe(401);
   const me = await request('/api/review/me', { cfg, headers: auth });
   expect(await me.json()).toMatchObject({ data: { role: 'ATTENDEE', uid, sales: 'OPEN' } });
   expect((await request('/api/me', { cfg, headers: auth })).status).toBe(401);

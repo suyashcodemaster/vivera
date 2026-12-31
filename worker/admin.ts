@@ -5,6 +5,8 @@ import type {
   AdminDetailDto,
   AdminDetailTimelineItem,
   AdminOverviewDto,
+  ReviewOperationsDto,
+  ScanResult,
   AdminSearchResponse,
   AdminSearchView,
   AdminTxRow,
@@ -41,6 +43,48 @@ function decodeCursor(raw: string | undefined): Array<string | number> | null {
   } catch {
     return null;
   }
+}
+
+// The shared review room exposes seat activity only. Keep personal details,
+// QR values, desk references and merchant identifiers out of this projection.
+export function reviewOperations(sql: SqlExec, uid: string, now: number): ReviewOperationsDto {
+  const overview = getAdminOverviewInTx(sql, now);
+  const bookings = sql
+    .exec<{
+      seat: number;
+      mine: number;
+      issued: number;
+      amount: number;
+      refunded: number;
+      used: number | null;
+    }>(
+      `SELECT c.seat, c.uid = ? AS mine, t.issued_ms AS issued,
+       p.amount, p.refunded, a.accepted_ms AS used
+     FROM claims c JOIN tickets t ON c.id=t.claim
+     JOIN payments p ON t.pid=p.pid LEFT JOIN admissions a ON t.id=a.ticket
+     WHERE c.state='CONFIRMED' AND t.revoked_ms IS NULL ORDER BY t.issued_ms DESC`,
+      uid,
+    )
+    .toArray()
+    .map((row) => ({
+      ...row,
+      seat: seatToLabel(row.seat),
+      gate: seatToGate(row.seat),
+      mine: !!row.mine,
+    }));
+  const scans = sql
+    .exec<{ seat: number | null; gate: Gate; result: ScanResult; time: number }>(
+      `SELECT c.seat, s.gate, s.decision AS result, s.received_ms AS time
+     FROM scans s LEFT JOIN tickets t ON s.ticket=t.id LEFT JOIN claims c ON t.claim=c.id
+     ORDER BY s.rowid DESC LIMIT 25`,
+    )
+    .toArray()
+    .map((row) => ({ ...row, seat: row.seat === null ? null : seatToLabel(row.seat) }));
+  return {
+    overview: { ...overview, domain: null, loans: [], offlineEnabled: false },
+    bookings,
+    scans,
+  };
 }
 
 export function getAdminOverviewInTx(sql: SqlExec, nowMs: number): AdminOverviewDto {

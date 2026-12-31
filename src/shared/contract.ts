@@ -232,6 +232,20 @@ export interface AdminOverviewDto {
   lastSyncMs: number;
 }
 
+export interface ReviewOperationsDto {
+  overview: AdminOverviewDto;
+  bookings: Array<{
+    seat: string;
+    gate: Gate;
+    mine: boolean;
+    issued: number;
+    amount: number;
+    refunded: number;
+    used: number | null;
+  }>;
+  scans: Array<{ seat: string | null; gate: Gate; result: ScanResult; time: number }>;
+}
+
 export interface AdminTxRow {
   claimId: string;
   ref: string | null;

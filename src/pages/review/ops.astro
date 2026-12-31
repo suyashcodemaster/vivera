@@ -1,0 +1,23 @@
+---
+import Shell from '../../layouts/Shell.astro';
+import AppLoading from '../../components/AppLoading.astro';
+import '../../styles/ops.css';
+import '../../styles/review.css';
+---
+
+<Shell title="Test operations" theme="paper">
+  <section class="container ops-wrap stack-4">
+    <span class="meta-label">Organizer dashboard · Razorpay Test Mode</span>
+    <h1 class="task-title">Review operations</h1>
+    <div id="review-ops">
+      <AppLoading height={320} name="operations">
+        Reconnect to refresh the test room.
+      </AppLoading>
+    </div>
+  </section>
+  <script>
+    import { h, render } from 'preact';
+    import { ReviewOps } from '../../islands/ReviewOps.tsx';
+    render(h(ReviewOps, null), document.getElementById('review-ops')!);
+  </script>
+</Shell>

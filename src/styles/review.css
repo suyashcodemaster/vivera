@@ -1,0 +1,126 @@
+.review-nav,
+.review-band {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 3vw, 24px);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.review-nav a {
+  padding-block: 12px;
+  text-underline-offset: 0.22em;
+}
+.review-band {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  padding: 9px 12px;
+  background: var(--gold);
+  color: var(--ink);
+  border-bottom: 1px solid var(--ink);
+  text-align: center;
+}
+.review-band strong {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+@media (max-width: 410px) {
+  .review-nav {
+    font-size: 0.78rem;
+    gap: 10px;
+  }
+  .masthead-inner:has(.review-nav) {
+    gap: 6px;
+  }
+  .masthead-inner:has(.review-nav) .wordmark {
+    font-size: 1.15rem;
+  }
+  .masthead-inner:has(.review-nav) .wordmark img {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .masthead-inner:has(.review-nav) {
+    flex-wrap: wrap;
+    gap: 0;
+    padding-block: 10px 4px;
+  }
+  .review-nav:has(a:nth-child(2)) {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .review-nav a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+.review-control {
+  background: var(--blue);
+  color: white;
+  padding: clamp(18px, 4vw, 34px);
+  border-radius: 16px;
+}
+.review-control h2 {
+  margin: 0;
+  font: 400 clamp(2rem, 5vw, 3.2rem)/1.1 var(--font-display);
+}
+.review-control p,
+.review-instructions p {
+  margin: 0;
+  max-width: 64ch;
+  line-height: 1.45;
+}
+.review-control .btn-primary {
+  background: var(--gold);
+  color: var(--ink);
+}
+.review-control .btn-secondary {
+  color: var(--ink);
+  background: var(--paper);
+}
+.review-control a:not(.btn),
+.review-instructions a:not(.btn) {
+  color: var(--gold);
+  text-decoration: underline;
+}
+.review-instructions {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--ink-soft);
+  color: var(--paper);
+}
+.review-instructions strong {
+  font: 400 2rem/1.1 var(--font-display);
+}
+.review-start .btn {
+  width: 100%;
+}
+.scan-wrap .review-start .btn {
+  background: var(--ink-soft);
+  border-color: var(--paper);
+  color: var(--paper);
+}
+.scan-wrap:has(.review-instructions) .scan-result-panel {
+  min-height: 120px;
+  padding: 16px;
+}
+.scan-wrap:has(.review-instructions) select.input {
+  color: var(--ink);
+  background: var(--paper);
+}
+.ops-wrap:has(.review-control) .ops-stat-val {
+  overflow-wrap: anywhere;
+}
+.ops-wrap:has(.review-control) .ops-stat {
+  min-width: 0;
+}
+.review-nav [aria-current='page'] {
+  color: var(--blue);
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}

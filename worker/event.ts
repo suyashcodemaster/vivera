@@ -10,6 +10,7 @@ import {
   enqueueAdminReconcileInTx,
   exportAdminCsvInTx,
   getAdminOverviewInTx,
+  reviewOperations,
   resolveAdminCaseInTx,
   searchAdminInTx,
   setStaffGateInTx,
@@ -1241,14 +1242,44 @@ export class ViveraEvent extends DurableObject<Env> {
     });
   }
 
+  private requireReviewer(uid: string) {
+    if (this.ctx.id.name !== REVIEW_NAME)
+      throw new HttpError('FORBIDDEN', 'Private review only.', 403);
+    this.buildActor(uid);
+  }
+
+  async rpcReviewOperations(uid: string) {
+    return this.rpc(async () => {
+      this.requireReviewer(uid);
+      const nowMs = this.nowMs();
+      this.runDueAndNotify(nowMs);
+      const data = reviewOperations(this.ctx.storage.sql, uid, nowMs);
+      return { data, rev: getConfig(this.ctx.storage.sql).rev, nowMs };
+    });
+  }
+
+  async rpcReviewDoors(
+    uid: string,
+    input: { ifRev: number; doors: boolean },
+    idem: string,
+    fingerprint: string,
+  ) {
+    return this.rpc(async () => {
+      this.requireReviewer(uid);
+      return this.applySettings(uid, { ifRev: input.ifRev, doors: input.doors }, idem, fingerprint);
+    });
+  }
+
   async rpcScanQr(uid: string, input: { eid: string; gate: Gate; qr: string }) {
     return this.rpc(async () => {
       const nowMs = this.nowMs();
       const actor = this.buildActor(uid);
+      // Only this individual scan can act as gate staff in the review object.
+      // Never write a role to the user, or consult a gate list from the public event.
       const res = await processQrScan(
         this.getStorageAdapter(),
         this.env.PASS_KEY,
-        actor,
+        this.ctx.id.name === REVIEW_NAME ? { ...actor, role: 'GATE', gate: input.gate } : actor,
         input,
         nowMs,
       );
@@ -1347,43 +1378,52 @@ export class ViveraEvent extends DurableObject<Env> {
     fingerprint: string,
   ) {
     return this.rpc(async () => {
-      const nowMs = this.nowMs();
       this.requireAdmin(uid);
-      const res = this.ctx.storage.transactionSync(() => {
-        const due = processDueClaimsInTx(this.ctx.storage.sql, nowMs, 20);
-        const prev = lookupCommand(this.ctx.storage.sql, uid, idem, fingerprint, nowMs);
-        if (prev) {
-          const cfg = getConfig(this.ctx.storage.sql);
-          return {
-            due,
-            data: {
-              sales: cfg.sales,
-              doors: cfg.doors === 1,
-              domain: cfg.domain,
-              policyRev: cfg.policy_rev,
-            },
-            rev: cfg.rev,
-            changed: false,
-          };
-        }
-        const data = updateSettingsInTx(this.ctx.storage.sql, uid, input, nowMs);
-        saveCommand(
-          this.ctx.storage.sql,
-          uid,
-          idem,
-          fingerprint,
-          { kind: 'SETTINGS', id: String(data.policyRev), http: 200 },
-          nowMs,
-        );
-        const avail = getAvailabilityDto(this.ctx.storage.sql, nowMs);
-        return { due, data, rev: avail.rev, changed: true };
-      });
-      if (res.changed || res.due.changed) {
-        this.afterMutationNotify(nowMs, [...res.due.promotedUids, ...res.due.expiredUids]);
-      }
-      await this.ensureAlarm(nowMs);
-      return { data: res.data, rev: res.rev, nowMs };
+      return this.applySettings(uid, input, idem, fingerprint);
     });
+  }
+
+  private async applySettings(
+    uid: string,
+    input: { ifRev: number; sales?: SalesState; doors?: boolean; domain?: string | null },
+    idem: string,
+    fingerprint: string,
+  ) {
+    const nowMs = this.nowMs();
+    const res = this.ctx.storage.transactionSync(() => {
+      const due = processDueClaimsInTx(this.ctx.storage.sql, nowMs, 20);
+      const prev = lookupCommand(this.ctx.storage.sql, uid, idem, fingerprint, nowMs);
+      if (prev) {
+        const cfg = getConfig(this.ctx.storage.sql);
+        return {
+          due,
+          data: {
+            sales: cfg.sales,
+            doors: cfg.doors === 1,
+            domain: cfg.domain,
+            policyRev: cfg.policy_rev,
+          },
+          rev: cfg.rev,
+          changed: false,
+        };
+      }
+      const data = updateSettingsInTx(this.ctx.storage.sql, uid, input, nowMs);
+      saveCommand(
+        this.ctx.storage.sql,
+        uid,
+        idem,
+        fingerprint,
+        { kind: 'SETTINGS', id: String(data.policyRev), http: 200 },
+        nowMs,
+      );
+      const avail = getAvailabilityDto(this.ctx.storage.sql, nowMs);
+      return { due, data, rev: avail.rev, changed: true };
+    });
+    if (res.changed || res.due.changed) {
+      this.afterMutationNotify(nowMs, [...res.due.promotedUids, ...res.due.expiredUids]);
+    }
+    await this.ensureAlarm(nowMs);
+    return { data: res.data, rev: res.rev, nowMs };
   }
 
   async rpcAdminCloseQueue(uid: string, reason: string, idem: string, fingerprint: string) {

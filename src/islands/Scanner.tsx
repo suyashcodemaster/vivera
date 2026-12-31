@@ -1,3 +1,5 @@
+import { reviewing } from '../client/booking-path.ts';
+import type { TicketDto } from '../shared/contract.ts';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiClientError, apiFetch } from '../client/api.ts';
 import { redeemOfflineQr, type CustodyMeta } from '../client/custody.ts';
@@ -52,7 +54,11 @@ interface PendingIdentity {
 export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }: ConsoleProps) {
   const custodyActive = !!device;
   const [gate, setGate] = useState<Gate>(device?.gate ?? me?.gate ?? 1);
-  const storageKey = 'vivera.pending-scan.' + (me?.uid ?? '');
+  const storageKey =
+    (reviewing ? 'vivera.review.pending-scan.' : 'vivera.pending-scan.') + (me?.uid ?? '');
+  const imageInput = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(false);
+  const resultPanel = useRef<HTMLElement>(null);
   const [recovered, setRecovered] = useState<PendingIdentity | null>(() => {
     if (device) return null;
     try {
@@ -150,9 +156,36 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
     }
   }
 
+  useEffect(() => {
+    if (reviewing && result) resultPanel.current?.scrollIntoView({ block: 'nearest' });
+  }, [result]);
+
+  async function scanSavedPass(file?: File) {
+    if (reading || busy || result || cameraOn || cameraRef.current) return;
+    setReading(true);
+    setErr(null);
+    try {
+      const qr = file
+        ? await (await import('../client/pass-image.ts')).readPassImage(file)
+        : (await apiFetch<TicketDto>('/api/ticket')).data.qr;
+      if (!qr) throw new Error('No active QR. Check My pass for this account.');
+      await submitScan(qr);
+    } catch (e) {
+      setErr(
+        e instanceof ApiClientError && e.status === 404
+          ? 'Book a seat first or choose a saved test pass.'
+          : e instanceof Error
+            ? e.message
+            : 'Unable to read the pass.',
+      );
+    } finally {
+      setReading(false);
+    }
+  }
+
   async function onStartCamera() {
     setErr(null);
-    if (!videoRef.current || cameraRef.current || verdict.current) return;
+    if (!videoRef.current || cameraRef.current || verdict.current || reading || busy) return;
     const cam = new GateCamera();
     cameraRef.current = cam;
     try {
@@ -168,7 +201,11 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
     } catch {
       cam.stop();
       cameraRef.current = null;
-      setErr('Camera access denied or unavailable. Use manual QR paste or send guest to desk.');
+      setErr(
+        reviewing
+          ? 'Camera access denied or unavailable. Choose Scan saved image or Scan my pass.'
+          : 'Camera access denied or unavailable. Use manual QR paste or send guest to desk.',
+      );
       setCameraOn(false);
     }
   }
@@ -216,11 +253,11 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
             Gate {gate} {custodyActive ? '· OFFLINE CUSTODY' : '· ONLINE'}
           </div>
         </div>
-        {me?.role === 'ADMIN' && !custodyActive && (
+        {(me?.role === 'ADMIN' || reviewing) && !custodyActive && (
           <select
             class="input"
             aria-label="Active gate"
-            disabled={busy || !!result || !!recovered}
+            disabled={busy || reading || !!result || !!recovered}
             style="width:auto;min-height:48px"
             value={String(gate)}
             onChange={(e) => setGate(Number((e.target as HTMLSelectElement).value) as Gate)}
@@ -243,12 +280,52 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
         </div>
       )}
 
-      <div class="scan-viewport">
+      {reviewing && !cameraOn && (
+        <div class="stack-2">
+          <div class="scan-controls">
+            <button
+              class="btn btn-primary"
+              type="button"
+              disabled={busy || reading || !!result}
+              onClick={() => void scanSavedPass()}
+            >
+              Scan my pass
+            </button>
+            <button
+              class="btn btn-secondary"
+              type="button"
+              disabled={busy || reading || !!result}
+              onClick={() => imageInput.current?.click()}
+            >
+              Scan saved image
+            </button>
+          </div>
+          <input
+            hidden
+            type="file"
+            ref={imageInput}
+            accept="image/png,image/jpeg,image/webp"
+            aria-label="Saved test pass"
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = '';
+              if (file) void scanSavedPass(file);
+            }}
+          />
+          <p class="scan-sub">
+            {reading
+              ? 'Reading pass…'
+              : 'Images stay on this device. Only the QR code is submitted.'}
+          </p>
+        </div>
+      )}
+      <div class={reviewing && !cameraOn ? 'review-start' : 'scan-viewport'}>
         <video ref={videoRef} playsInline muted style={{ display: cameraOn ? 'block' : 'none' }} />
         {!cameraOn && (
           <button
             type="button"
             class="btn btn-primary btn-gate"
+            disabled={reading || busy || !!result}
             onClick={() => void onStartCamera()}
           >
             Start rear camera
@@ -257,6 +334,7 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
       </div>
 
       <section
+        ref={resultPanel}
         class="scan-result-panel"
         data-result={result?.replay ? 'REVIEW' : (result?.result ?? 'IDLE')}
         role="status"
@@ -283,6 +361,11 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
                 ? ` First admitted: ${formatIstDateTime(result.firstMs)}.`
                 : ''}
             </p>
+            {result.result === 'CLOSED' && reviewing && (
+              <a class="btn btn-ink" href="/review/ops">
+                Open test doors in Operations
+              </a>
+            )}
             {result.result === 'NO_CONNECTION' && pending && (
               <button
                 type="button"
@@ -296,7 +379,10 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
           </>
         ) : (
           <p class="scan-sub" style="color:var(--muted-dark)">
-            Ready for next pass at Gate {gate}. Hold QR steady inside the square.
+            Ready for next pass at Gate {gate}.{' '}
+            {reviewing && !cameraOn
+              ? 'Choose a pass or start the camera.'
+              : 'Hold QR steady inside the square.'}
           </p>
         )}
       </section>
@@ -305,7 +391,7 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
         <button
           type="button"
           class="btn btn-primary btn-gate"
-          disabled={busy}
+          disabled={busy || reading}
           onClick={onNextGuest}
         >
           Next guest
@@ -314,6 +400,10 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
           <button type="button" class="btn btn-secondary btn-gate" onClick={onStopCamera}>
             Stop camera
           </button>
+        ) : reviewing ? (
+          <a class="btn btn-secondary btn-gate" href="/review/ops">
+            Operations
+          </a>
         ) : (
           <button
             type="button"
@@ -357,7 +447,7 @@ export function ScanConsole({ me, device, onLock, onSetup, onRecord, mayEnroll }
         <button
           type="submit"
           class="btn btn-secondary btn-gate"
-          disabled={busy || !!result || !manualQr.trim()}
+          disabled={busy || reading || !!result || !manualQr.trim()}
         >
           Verify code
         </button>

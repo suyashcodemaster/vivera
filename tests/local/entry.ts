@@ -83,7 +83,8 @@ export class ViveraLocalEvent extends ViveraEvent {
       this.ctx.storage.sql.exec('DELETE FROM cases');
       this.ctx.storage.sql.exec('DELETE FROM audit');
       this.ctx.storage.sql.exec(
-        "UPDATE config SET sales = 'OPEN', doors = 1, domain = NULL, policy_rev = 1, rev = 1 WHERE id = 1",
+        "UPDATE config SET sales = 'OPEN', doors = ?, domain = NULL, policy_rev = 1, rev = 1 WHERE id = 1",
+        this.ctx.id.name === REVIEW_NAME ? 0 : 1,
       );
     });
   }
