@@ -861,3 +861,45 @@ main:has(.login-stage) {
   font-size: 0.9375rem;
   line-height: 1.55;
 }
+
+.review-nav,
+.review-band {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 3vw, 24px);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.review-nav a {
+  padding-block: 12px;
+  text-underline-offset: 0.22em;
+}
+.review-band {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  padding: 9px 12px;
+  background: var(--gold);
+  color: var(--ink);
+  border-bottom: 1px solid var(--ink);
+  text-align: center;
+}
+.review-band strong {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+@media (max-width: 410px) {
+  .review-nav {
+    font-size: 0.78rem;
+    gap: 10px;
+  }
+  .masthead-inner:has(.review-nav) {
+    gap: 6px;
+  }
+  .masthead-inner:has(.review-nav) .wordmark {
+    font-size: 1.15rem;
+  }
+  .masthead-inner:has(.review-nav) .wordmark img {
+    display: none;
+  }
+}

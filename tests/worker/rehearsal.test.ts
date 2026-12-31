@@ -131,3 +131,67 @@ it('keeps holds, signing keys and signed events separate even after the rehearsa
   });
   expect(await pub()).toEqual({ ...before, asOfMs: expect.any(Number) });
 });
+
+it('requires both an invitation and a review session and rejects expired or revoked grants', async () => {
+  const token = 'L'.repeat(43);
+  const digest = await sha256Hex(token);
+  const cfg = { REVIEW_ACCESS: String(now + 86400000) + ':' + digest };
+  const url = '/api/review/access';
+  const body = JSON.stringify({ token });
+  const ok = await request(url, { cfg, body });
+  expect(ok.status).toBe(200);
+  expect(ok.headers.get('set-cookie')).toContain('HttpOnly');
+  expect(ok.headers.get('set-cookie')).toContain('Secure');
+  const grant = ok.headers.get('set-cookie')!.split(';')[0];
+  const headers = { Cookie: grant + '; __Host-vivera=local-tok.u-admin' };
+  expect(
+    (await request(url, { cfg, body, headers: { Origin: 'https://outside.invalid' } })).status,
+  ).toBe(403);
+  expect(
+    (await request(url, { cfg, body: JSON.stringify({ token: 'X'.repeat(43) }) })).status,
+  ).toBe(403);
+  expect((await request('/api/review/session', { cfg, body: '{}' })).status).toBe(403);
+  expect((await request('/api/review/me', { headers, cfg })).status).toBe(401);
+  expect(
+    (await request('/api/review/live', { headers: { ...headers, Upgrade: 'websocket' }, cfg }))
+      .status,
+  ).toBe(401);
+  const login = await request('/api/review/session', { cfg, body: '{}', headers });
+  expect(login.status).toBe(200);
+  const session = login.headers.get('set-cookie')!.split(';')[0];
+  const auth = { Cookie: grant + '; ' + session };
+  for (const config of [
+    {},
+    { REVIEW_ACCESS: now + ':' + digest },
+    { REVIEW_ACCESS: cfg.REVIEW_ACCESS + '0' },
+    { ...cfg, RAZORPAY_KEY_ID: 'rzp_live_rejected' },
+  ]) {
+    expect((await request('/api/review/me', { cfg: config, headers: auth })).status).toBe(403);
+  }
+  for (const endpoint of [
+    'admin/overview',
+    'admin/settings',
+    'scans',
+    'hooks/payments',
+    'rehearsal/evidence',
+  ]) {
+    expect((await request('/api/review/' + endpoint, { cfg, headers: auth })).status).toBe(403);
+  }
+  const me = await request('/api/review/me', { cfg, headers: auth });
+  expect(await me.json()).toMatchObject({ data: { role: 'ATTENDEE', uid, sales: 'OPEN' } });
+  expect((await request('/api/me', { cfg, headers: auth })).status).toBe(401);
+  const snapshot = await request('/api/review/availability', { cfg, headers: auth });
+  expect(snapshot.headers.get('cache-control')).toContain('no-store');
+  expect(
+    (
+      await request('/api/review/holds', {
+        headers: auth,
+        cfg,
+        body: JSON.stringify({ seat: 'C08' }),
+      })
+    ).status,
+  ).toBe(201);
+  expect(await (await request('/api/availability', { public: true })).json()).toMatchObject({
+    data: { free: 100 },
+  });
+});

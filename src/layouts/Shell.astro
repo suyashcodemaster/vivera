@@ -25,6 +25,7 @@ const {
 } = Astro.props;
 // File output gives the homepage a build-time path of /index.html.
 const currentPath = Astro.url.pathname.replace(/\.html$/, '').replace(/\/(?:index)?$/, '') || '/';
+const review = currentPath === '/review' || currentPath.startsWith('/review/');
 const nav = [
   { href: '/', label: 'Home' },
   { href: '/night', label: 'The night' },
@@ -39,7 +40,8 @@ const nav = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>{title}</title>
+    {review && <meta name="robots" content="noindex, nofollow, noarchive" />}
+    <title>{review ? 'Private review · ' + title : title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={new URL(currentPath, 'https://vivera.pages.dev')} />
     <meta property="og:title" content={title} />
@@ -56,7 +58,24 @@ const nav = [
     </a>
     <header class="masthead">
       <div class="container masthead-inner">
-        {taskTitle ? (
+        {review ? (
+          <>
+            <a class="wordmark" href="/review">
+              <img src="/favicon.svg" width="36" height="33" alt="" />
+              VIVERA
+            </a>
+            <nav class="review-nav" aria-label="Private booking">
+              {currentPath !== '/review' && currentPath !== '/review/login' && (
+                <>
+                  <a href="/review/seats">Seats</a>
+                  <a href="/review/ticket">My pass</a>
+                  <a href="/review/login">Account</a>
+                </>
+              )}
+              {currentPath === '/review/login' && <a href="/">Public site</a>}
+            </nav>
+          </>
+        ) : taskTitle ? (
           <>
             <span class="task-header-label">
               <img src="/favicon.svg" width="32" height="30" alt="Vivera" />
@@ -102,11 +121,17 @@ const nav = [
         )}
       </div>
     </header>
-    {!taskTitle && <SetListMenu currentPath={currentPath} />}
+    {review && (
+      <div class="review-band">
+        <strong>Private review</strong>
+        <span>Test seats only · No real charge or entry</span>
+      </div>
+    )}
+    {!review && !taskTitle && <SetListMenu currentPath={currentPath} />}
     <main id="main-content" tabindex="-1">
       <slot />
     </main>
-    {!taskTitle && (
+    {!review && !taskTitle && (
       <footer class="site-footer">
         <div class="container">
           <div class="footer-row">

@@ -1,3 +1,4 @@
+import { bookingPath, reviewing } from '../client/booking-path.ts';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   ApiClientError,
@@ -20,7 +21,10 @@ export function Pass() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [logoutError, setLogoutError] = useState('');
-  useEffect(() => subscribeAuthLogout(() => location.replace('/')), []);
+  useEffect(
+    () => subscribeAuthLogout(() => location.replace(reviewing ? '/review/login' : '/')),
+    [],
+  );
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -76,7 +80,7 @@ export function Pass() {
   async function onSignOut() {
     try {
       await signOutCompletely();
-      window.location.replace('/');
+      window.location.replace(reviewing ? '/review/login' : '/');
     } catch {
       setLogoutError('We couldn’t sign you out. Check your connection and try again.');
     }
@@ -87,7 +91,7 @@ export function Pass() {
   if (!ticket && error)
     return (
       <div class="notice notice-bad" role="alert">
-        {error} <a href="/ticket">Try again</a>
+        {error} <a href={bookingPath('/ticket')}>Try again</a>
       </div>
     );
   if (!ticket) {
@@ -111,11 +115,11 @@ export function Pass() {
         </p>
         <div class="row-wrap">
           {me?.claim?.state === 'HELD' || me?.claim?.state === 'CHECKING' ? (
-            <a class="btn btn-primary" href="/checkout">
+            <a class="btn btn-primary" href={bookingPath('/checkout')}>
               Resume checkout
             </a>
           ) : (
-            <a class="btn btn-primary" href="/seats">
+            <a class="btn btn-primary" href={bookingPath('/seats')}>
               Choose your seat
             </a>
           )}
@@ -156,7 +160,9 @@ export function Pass() {
         <div class="pass-top">
           <div class="stack-2">
             <div class="row-wrap">
-              <span class="badge badge-test">Vivera · Admit one</span>
+              <span class="badge badge-test">
+                {reviewing ? 'Vivera · Test pass' : 'Vivera · Admit one'}
+              </span>
               {ticket.revoked && <span class="badge badge-bad">Revoked</span>}
               {!ticket.revoked && ticket.review && <span class="badge badge-warn">Review</span>}
               {!ticket.revoked && !ticket.review && ticket.usedMs !== null && (
@@ -222,7 +228,9 @@ export function Pass() {
                 <canvas ref={canvasRef} width={256} height={256} aria-label="Entry QR code" />
               </div>
               <p class="muted" style="margin:0;font-size:0.8125rem;max-width:44ch">
-                Keep this QR private. Save the pass before you leave Wi-Fi.
+                {reviewing
+                  ? 'Private test pass. This QR cannot be used for entry.'
+                  : 'Keep this QR private. Save the pass before you leave Wi-Fi.'}
               </p>
             </>
           ) : (

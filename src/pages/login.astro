@@ -25,7 +25,9 @@ import '../styles/booking.css';
         <span class="meta-label">Vivera · Your account</span>
         <h1 class="task-title">Sign in</h1>
         <p class="muted" style="margin:8px 0 0">
-          Use the same email for booking, payment updates and your pass.
+          {Astro.url.pathname.startsWith('/review/')
+            ? 'Use your own Google account or a verified email. Pick one seat, try Razorpay Test Mode and download your test pass.'
+            : 'Use the same email for booking, payment updates and your pass.'}
         </p>
       </div>
       <div id="login-root">

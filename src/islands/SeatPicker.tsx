@@ -1,3 +1,4 @@
+import { bookingPath, reviewing } from '../client/booking-path.ts';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import {
   ApiClientError,
@@ -49,13 +50,17 @@ export function SeatPicker() {
   async function refreshMe() {
     const request = ++accountRequest.current;
     try {
-      const { data } = await apiFetch<MeDto>('/api/me', { skipAuthRetry: true });
+      const { data } = await apiFetch<MeDto>('/api/me', { skipAuthRetry: !reviewing });
       if (request !== accountRequest.current) return;
       setAccountError('');
       setMe(data);
     } catch (e) {
       if (request !== accountRequest.current) return;
       if (e instanceof ApiClientError && e.status === 401) {
+        if (reviewing) {
+          redirectIfUnauthorized(e, '/seats');
+          return;
+        }
         setMe(null);
         setAccountError('');
       } else setAccountError('We couldn’t check your account. Try again before reserving.');
@@ -133,7 +138,7 @@ export function SeatPicker() {
     if (!selected || !available || !open || blocked || holdInProgress.current) return;
     if (!me) {
       writeSelectedSeat(selected);
-      location.assign('/login?next=/seats');
+      location.assign(bookingPath('/login?next=/seats'));
       return;
     }
     holdInProgress.current = true;
@@ -148,7 +153,7 @@ export function SeatPicker() {
       });
       clearStableKey(action);
       writeSelectedSeat(null);
-      location.assign('/checkout');
+      location.assign(bookingPath('/checkout'));
     } catch (e) {
       if (e instanceof ApiClientError && e.status >= 400 && e.status < 500) clearStableKey(action);
       if (redirectIfUnauthorized(e, '/seats')) return;
@@ -208,7 +213,7 @@ export function SeatPicker() {
       {confirmed && (
         <div class="notice notice-ok row-wrap">
           Your pass is confirmed.{' '}
-          <a class="btn btn-primary btn-sm" href="/ticket">
+          <a class="btn btn-primary btn-sm" href={bookingPath('/ticket')}>
             Open my pass
           </a>
         </div>
@@ -218,7 +223,7 @@ export function SeatPicker() {
           {claim.state === 'CHECKING'
             ? 'Checking your payment. Please don’t pay again.'
             : `You’re holding ${claim.seat}.`}{' '}
-          <a class="btn btn-primary btn-sm" href="/checkout">
+          <a class="btn btn-primary btn-sm" href={bookingPath('/checkout')}>
             Resume checkout
           </a>
         </div>
@@ -289,7 +294,7 @@ export function SeatPicker() {
             <div class="seat-actions stack-3">
               {avail.sales === 'PREVIEW' &&
                 (me === null ? (
-                  <a class="btn btn-primary" href="/login?next=/seats">
+                  <a class="btn btn-primary" href={bookingPath('/login?next=/seats')}>
                     Sign in early
                   </a>
                 ) : (
@@ -321,7 +326,7 @@ export function SeatPicker() {
               {me && !me.eligible && me.domain && (
                 <div class="notice notice-warn">
                   Use a verified @{me.domain} address.{' '}
-                  <a href="/login?next=/seats">Switch account</a>
+                  <a href={bookingPath('/login?next=/seats')}>Switch account</a>
                 </div>
               )}
               {!confirmed && !reserved && !waiting && open && !avail.queueOpen && !soldOut && (

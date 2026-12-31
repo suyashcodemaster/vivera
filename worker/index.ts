@@ -31,6 +31,7 @@ import {
   readOptionalEmptyJson,
   sha256Hex,
 } from './limits.ts';
+import { authorizeReview, REVIEW_NAME } from './review.ts';
 import { authenticateAndParseWebhook } from './webhook.ts';
 
 export { ViveraEvent };
@@ -205,7 +206,9 @@ export async function handleApiRequest(
   const nowMs = nowFn();
   const requestId = crypto.randomUUID();
   const url = new URL(request.url);
-  const path = url.pathname;
+  const review = url.pathname.startsWith('/api/review/');
+  const path = review ? '/api/' + url.pathname.slice('/api/review/'.length) : url.pathname;
+  let reviewDeadline = 0;
   const method = request.method.toUpperCase();
   // The Pages service binding preserves the public URL. Never allow arbitrary
   // pages.dev previews or use the browser-supplied Origin as the allowlist.
@@ -216,17 +219,18 @@ export async function handleApiRequest(
   // The opt-in cookie is only a routing hint. It never grants access. Requests
   // marked for a closed rehearsal must not fall back to the public inventory.
   const rehearsal =
+    !review &&
     path !== '/api/hooks/payments' &&
     request.headers
       .get('Cookie')
       ?.split(';')
       .some((part) => part.trim() === '__Host-vivera-rehearsal=1');
-  const stub = getStub(env, rehearsal ? REHEARSAL_NAME : EVENT_OBJECT_NAME);
+  const stub = getStub(env, review ? REVIEW_NAME : rehearsal ? REHEARSAL_NAME : EVENT_OBJECT_NAME);
 
   async function requireAuth(
     elevated = false,
   ): Promise<{ identity: VerifiedIdentity; token: string }> {
-    const token = extractSessionCookie(request);
+    const token = extractSessionCookie(request, review);
     if (!token) {
       throw new HttpError('UNAUTHORIZED', 'Please sign in to continue.', 401);
     }
@@ -252,6 +256,16 @@ export async function handleApiRequest(
   }
 
   try {
+    if (review) {
+      const access = await authorizeReview(request, env, path, origin, nowMs);
+      if (access instanceof Response) return access;
+      reviewDeadline = access;
+      if (method === 'GET' && path === '/api/availability') {
+        await requireAuth();
+        const out = await stub.rpcGetAvailability();
+        return jsonOk(out.data, out.nowMs, out.rev);
+      }
+    }
     if (rehearsal) {
       const deadline = Number(env.REHEARSAL_UNTIL_MS);
       const deny = () => new HttpError('FORBIDDEN', 'Private rehearsal unavailable.', 403);
@@ -268,7 +282,7 @@ export async function handleApiRequest(
       const token =
         path === '/api/session' && method === 'POST'
           ? extractBearerToken(request)
-          : extractSessionCookie(request);
+          : extractSessionCookie(request, review);
       const adapter = identityFactory(env);
       if (!token || !adapter) throw new HttpError('UNAUTHORIZED', 'Sign in to rehearse.', 401);
       const user = await adapter.verifyToken(token, nowMs);
@@ -319,9 +333,13 @@ export async function handleApiRequest(
         throw new HttpError('BAD_REQUEST', 'Expected WebSocket upgrade.', 400);
       }
       assertExactOrigin(request, origin);
-      const token = extractSessionCookie(request);
+      const token = extractSessionCookie(request, review);
       const internalUrl = new URL('https://vivera.internal/internal/live');
-      if (token) {
+      if (review) {
+        const { identity } = await requireAuth();
+        internalUrl.searchParams.set('uid', identity.uid);
+        internalUrl.searchParams.set('exp', String(Math.min(identity.expiresMs, reviewDeadline)));
+      } else if (token) {
         const idAdapter = identityFactory(env);
         if (idAdapter) {
           try {
@@ -373,7 +391,7 @@ export async function handleApiRequest(
         expiresMs: verified.expiresMs,
       });
       return jsonOk(res.data, res.nowMs, res.rev, 200, {
-        'Set-Cookie': buildSessionCookie(token, verified.expiresMs, res.nowMs),
+        'Set-Cookie': buildSessionCookie(token, verified.expiresMs, res.nowMs, review),
       });
     }
 
@@ -383,7 +401,7 @@ export async function handleApiRequest(
       return new Response(null, {
         status: 204,
         headers: {
-          'Set-Cookie': clearSessionCookie(),
+          'Set-Cookie': clearSessionCookie(review),
           'Cache-Control': 'private, no-store',
           ...apiSecurityHeaders(),
         },
@@ -402,11 +420,14 @@ export async function handleApiRequest(
         env.RAZORPAY_WEBHOOK_SECRET,
         env.RAZORPAY_ACCOUNT_ID,
       );
-      // Both inventories use the same merchant. Keep late refunds routable
+      // All inventories use the same merchant. Keep late refunds routable
       // after private access expires, and preserve normal orphan handling.
       if (!(await stub.rpcIngestWebhook(parsed, true))) {
         const privateEvent = getStub(env, REHEARSAL_NAME);
-        if (!(await privateEvent.rpcIngestWebhook(parsed, true))) {
+        if (
+          !(await privateEvent.rpcIngestWebhook(parsed, true)) &&
+          !(await getStub(env, REVIEW_NAME).rpcIngestWebhook(parsed, true))
+        ) {
           await stub.rpcIngestWebhook(parsed);
         }
       }

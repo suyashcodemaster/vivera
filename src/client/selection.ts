@@ -1,6 +1,7 @@
+import { reviewing, bookingPath } from './booking-path.ts';
 import { labelToSeat } from '../shared/seat.ts';
 
-const SELECTION_KEY = 'vivera:selectedSeat';
+const SELECTION_KEY = reviewing ? 'vivera:review:selectedSeat' : 'vivera:selectedSeat';
 
 export function readSelectedSeat(): string | null {
   try {
@@ -25,7 +26,7 @@ export function writeSelectedSeat(label: string | null): void {
 }
 
 export function seatLink(label: string): URL {
-  const link = new URL('/seats', window.location.origin);
+  const link = new URL(bookingPath('/seats'), window.location.origin);
   link.searchParams.set('seat', label);
   return link;
 }

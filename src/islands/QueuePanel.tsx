@@ -1,3 +1,4 @@
+import { bookingPath } from '../client/booking-path.ts';
 import { useState } from 'preact/hooks';
 import {
   ApiClientError,
@@ -117,7 +118,7 @@ export function QueuePanel({
       {err && <div class="notice notice-bad">{err}</div>}
       {msg && <div class="notice notice-ok">{msg}</div>}
       {!signedIn ? (
-        <a class="btn btn-primary" href="/login?next=/seats">
+        <a class="btn btn-primary" href={bookingPath('/login?next=/seats')}>
           Sign in to join waitlist
         </a>
       ) : !eligible ? (

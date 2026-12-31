@@ -1,3 +1,4 @@
+import { bookingPath, reviewing } from './booking-path.ts';
 import type { SessionDto } from '../shared/contract.ts';
 import { apiFetch, broadcastAuthLogout } from './api.ts';
 
@@ -45,7 +46,11 @@ async function getFirebaseAuth(): Promise<FirebaseAuthContext> {
   }
   authLoadPromise = Promise.all([import('firebase/app'), import('firebase/auth')])
     .then(([{ initializeApp, getApps }, authMod]) => {
-      const app = getApps().length > 0 ? getApps()[0] : initializeApp(cfg);
+      const app = reviewing
+        ? initializeApp(cfg, 'vivera-review')
+        : getApps().length > 0
+          ? getApps()[0]
+          : initializeApp(cfg);
       const auth = authMod.getAuth(app);
       cachedAuth = { auth, authMod };
       return cachedAuth;
@@ -115,7 +120,7 @@ export async function createAccountWithEmail(
   const { auth, authMod } = await getFirebaseAuth();
   const cred = await authMod.createUserWithEmailAndPassword(auth, email.trim(), password);
   const actionCodeSettings = {
-    url: `${window.location.origin}/login`,
+    url: new URL(bookingPath('/login'), window.location.origin).href,
     handleCodeInApp: false,
   };
   await authMod.sendEmailVerification(cred.user, actionCodeSettings);
@@ -126,7 +131,7 @@ export async function resendVerificationEmail(): Promise<void> {
   const { auth, authMod } = await getFirebaseAuth();
   if (!auth.currentUser) throw new Error('NO_CURRENT_USER');
   await authMod.sendEmailVerification(auth.currentUser, {
-    url: `${window.location.origin}/login`,
+    url: new URL(bookingPath('/login'), window.location.origin).href,
     handleCodeInApp: false,
   });
 }
@@ -147,7 +152,7 @@ export async function checkVerificationAndExchange(): Promise<{
 export async function sendResetEmail(email: string): Promise<void> {
   const { auth, authMod } = await getFirebaseAuth();
   await authMod.sendPasswordResetEmail(auth, email.trim(), {
-    url: `${window.location.origin}/login`,
+    url: new URL(bookingPath('/login'), window.location.origin).href,
     handleCodeInApp: false,
   });
 }

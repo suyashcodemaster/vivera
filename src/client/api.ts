@@ -1,3 +1,4 @@
+import { bookingPath, bookingApi, reviewing } from './booking-path.ts';
 import type { ApiErr, ApiOk, ErrorCode } from '../shared/contract.ts';
 
 export class ApiClientError extends Error {
@@ -29,7 +30,7 @@ export function errorMessage(err: unknown, fallback: string): string {
 
 export function redirectIfUnauthorized(err: unknown, nextPath: string): boolean {
   if (err instanceof ApiClientError && err.code === 'UNAUTHORIZED') {
-    window.location.assign(`/login?next=${encodeURIComponent(nextPath)}`);
+    window.location.assign(bookingPath(`/login?next=${encodeURIComponent(nextPath)}`));
     return true;
   }
   return false;
@@ -105,7 +106,7 @@ export async function apiFetch<T>(
   }
 
   const doRequest = async (): Promise<Response> => {
-    return fetch(path, {
+    return fetch(bookingApi(path), {
       method,
       signal: AbortSignal.timeout?.(isMutation ? 30_000 : 12_000),
       headers,
@@ -141,6 +142,11 @@ export async function apiFetch<T>(
         );
       }
     }
+  }
+
+  if (reviewing && res.status === 403 && res.headers.get('X-Vivera-Invite') === 'invalid') {
+    window.location.replace('/review');
+    throw new ApiClientError('Please reopen your private link.', 403, 'FORBIDDEN');
   }
 
   const rttMs = Math.max(0, performance.now() - t0);
@@ -191,7 +197,7 @@ export async function apiFetch<T>(
 
 export function broadcastAuthLogout(): void {
   try {
-    const bc = new BroadcastChannel('vivera-auth');
+    const bc = new BroadcastChannel(reviewing ? 'vivera-review-auth' : 'vivera-auth');
     bc.postMessage({ type: 'logout' });
     bc.close();
   } catch {
@@ -201,7 +207,7 @@ export function broadcastAuthLogout(): void {
 
 export function subscribeAuthLogout(onLogout: () => void): () => void {
   try {
-    const bc = new BroadcastChannel('vivera-auth');
+    const bc = new BroadcastChannel(reviewing ? 'vivera-review-auth' : 'vivera-auth');
     bc.onmessage = (ev) => {
       if (ev.data?.type === 'logout') onLogout();
     };

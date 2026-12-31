@@ -1,0 +1,65 @@
+---
+import Shell from '../layouts/Shell.astro';
+import SeatPrint from '../components/SeatPrint.astro';
+import '../styles/booking.css';
+---
+
+<Shell title="Private invitation · Vivera" theme="paper">
+  <section class="container task-main login-stage">
+    <div class="login-art" aria-hidden="true">
+      <span>INVITATION ONLY</span>
+      <strong>VIVERA</strong>
+      <SeatPrint />
+      <span>100 SEATS · ONE NIGHT</span>
+    </div>
+    <div class="login-shell stack-4">
+      <span class="meta-label">Razorpay Test Mode</span>
+      <h1 class="task-title">Private booking</h1>
+      <p id="review-state" role="status">
+        Checking your invitation…
+      </p>
+      <noscript>Enable JavaScript and reopen the private link.</noscript>
+      <a class="btn btn-secondary" href="/">
+        Visit the public site
+      </a>
+    </div>
+  </section>
+  <script>
+    const status = document.getElementById('review-state')!;
+    async function enter() {
+      const token = location.hash.slice(1);
+      if (token) history.replaceState(null, '', location.pathname);
+      status.textContent = 'Checking your invitation…';
+      try {
+        const r = await fetch('/api/review/access', {
+          method: token ? 'POST' : 'GET',
+          cache: 'no-store',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-Vivera': '1' },
+          body: token ? JSON.stringify({ token }) : undefined,
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!r.ok) {
+          status.textContent =
+            r.status === 429
+              ? 'Too many attempts. Wait a minute and reopen your invitation.'
+              : r.status >= 500
+                ? 'Booking is temporarily unavailable. Please reopen the invitation shortly.'
+                : 'Open the full private link your host sent you. If it has expired, ask your host for a new invitation.';
+          return;
+        }
+        if (token && !(await fetch('/api/review/access', { cache: 'no-store' })).ok) {
+          status.textContent = 'Allow cookies for this site and reopen your invitation.';
+          return;
+        }
+        location.replace('/review/login');
+      } catch {
+        status.textContent = 'Check your connection and reopen the original invitation.';
+      }
+    }
+    window.addEventListener('hashchange', () => {
+      if (location.hash && location.hash !== '#main-content') void enter();
+    });
+    void enter();
+  </script>
+</Shell>

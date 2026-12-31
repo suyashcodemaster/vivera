@@ -207,7 +207,9 @@ export class FirebaseIdentityAdapter implements IdentityAdapter {
   }
 }
 
-export function extractSessionCookie(request: Request): string | null {
+const REVIEW_COOKIE_NAME = '__Secure-vivera-review-auth';
+
+export function extractSessionCookie(request: Request, review = false): string | null {
   const cookieHeader = request.headers.get('Cookie');
   if (!cookieHeader) return null;
   const parts = cookieHeader.split(';');
@@ -215,21 +217,30 @@ export function extractSessionCookie(request: Request): string | null {
     const eq = part.indexOf('=');
     if (eq === -1) continue;
     const key = part.slice(0, eq).trim();
-    if (key === SESSION_COOKIE_NAME) {
+    if (key === (review ? REVIEW_COOKIE_NAME : SESSION_COOKIE_NAME)) {
       const value = part.slice(eq + 1).trim();
-      return value.length > 0 ? decodeURIComponent(value) : null;
+      try {
+        return value.length > 0 ? decodeURIComponent(value) : null;
+      } catch {
+        return null;
+      }
     }
   }
   return null;
 }
 
-export function buildSessionCookie(token: string, expiresMs: number, nowMs: number): string {
+export function buildSessionCookie(
+  token: string,
+  expiresMs: number,
+  nowMs: number,
+  review = false,
+): string {
   const maxAge = Math.max(0, Math.min(SESSION_MAX_AGE_SEC, Math.floor((expiresMs - nowMs) / 1000)));
-  return `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+  return `${review ? REVIEW_COOKIE_NAME : SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Secure; HttpOnly; SameSite=Lax; Path=${review ? '/api/review' : '/'}; Max-Age=${maxAge}`;
 }
 
-export function clearSessionCookie(): string {
-  return `${SESSION_COOKIE_NAME}=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
+export function clearSessionCookie(review = false): string {
+  return `${review ? REVIEW_COOKIE_NAME : SESSION_COOKIE_NAME}=; Secure; HttpOnly; SameSite=Lax; Path=${review ? '/api/review' : '/'}; Max-Age=0`;
 }
 
 export function extractBearerToken(request: Request): string | null {

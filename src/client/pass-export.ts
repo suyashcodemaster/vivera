@@ -1,3 +1,4 @@
+import { reviewing } from './booking-path.ts';
 import { EVENT } from '../event.ts';
 import type { TicketDto } from '../shared/contract.ts';
 import { seatIndexLabel } from '../shared/seat.ts';
@@ -46,7 +47,7 @@ export async function exportTicketPng(ticket: TicketDto): Promise<void> {
   // Header metadata
   ctx.fillStyle = '#FFD589';
   ctx.font = '700 28px "DM Sans Variable", system-ui, sans-serif';
-  ctx.fillText('VIVERA · ADMIT ONE', 64, 86);
+  ctx.fillText(reviewing ? 'VIVERA · TEST PASS' : 'VIVERA · ADMIT ONE', 64, 86);
 
   // Seat hero
   ctx.fillStyle = '#FFDA4A';
@@ -96,7 +97,13 @@ export async function exportTicketPng(ticket: TicketDto): Promise<void> {
 
   ctx.fillStyle = '#922B32';
   ctx.font = '700 28px "DM Sans Variable", system-ui, sans-serif';
-  ctx.fillText('PRIVATE PASS · DO NOT POST OR SHARE THIS SCREEN', width / 2, 1468);
+  ctx.fillText(
+    reviewing
+      ? 'TEST ONLY · NOT VALID FOR ENTRY'
+      : 'PRIVATE PASS · DO NOT POST OR SHARE THIS SCREEN',
+    width / 2,
+    1468,
+  );
 
   ctx.fillStyle = '#515851';
   ctx.font = '500 24px "DM Sans Variable", system-ui, sans-serif';
@@ -111,7 +118,7 @@ export async function exportTicketPng(ticket: TicketDto): Promise<void> {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `vivera-pass-${ticket.seat}-gate${ticket.gate}.png`;
+      a.download = `vivera-${reviewing ? 'test-' : ''}pass-${ticket.seat}-gate${ticket.gate}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();

@@ -1,3 +1,4 @@
+import { bookingPath, reviewing } from '../client/booking-path.ts';
 import { useEffect, useState } from 'preact/hooks';
 import { ApiClientError, apiFetch } from '../client/api.ts';
 import {
@@ -40,7 +41,8 @@ export function Login() {
   const [checkingMe, setCheckingMe] = useState(true);
 
   const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-  const nextPath = sanitizeNextPath(params?.get('next'), '/seats');
+  const next = sanitizeNextPath(params?.get('next'), '/seats');
+  const nextPath = reviewing && next !== '/checkout' && next !== '/ticket' ? '/seats' : next;
   const savedSeat = typeof window !== 'undefined' ? readSelectedSeat() : null;
   const localMode = import.meta.env.PUBLIC_VIVERA_LOCAL === 'true' && isLocalFixtureMode();
   const configured = hasFirebaseConfig();
@@ -82,10 +84,10 @@ export function Login() {
       setNotice(
         'Signed in. Note: this account is currently outside the required student email domain for booking.',
       );
-      window.location.assign('/seats');
+      window.location.assign(bookingPath('/seats'));
       return;
     }
-    window.location.assign(nextPath);
+    window.location.assign(bookingPath(nextPath));
   }
 
   async function runAuthAction(fn: () => Promise<void>) {
@@ -167,10 +169,13 @@ export function Login() {
   async function onLocalSignIn(uid: string) {
     if (!localMode) return;
     await runAuthAction(async () => {
-      const res = await fetch(`/__local/login?uid=${encodeURIComponent(uid)}`, {
-        method: 'POST',
-        headers: { 'X-Vivera': '1' },
-      });
+      const res = await fetch(
+        `/__local/login?uid=${encodeURIComponent(uid)}${reviewing ? '&review=1' : ''}`,
+        {
+          method: 'POST',
+          headers: { 'X-Vivera': '1' },
+        },
+      );
       if (!res.ok) throw new Error('LOCAL_LOGIN_FAILED');
       const body = (await res.json()) as { data: SessionDto };
       finishSignIn(body.data);
@@ -207,7 +212,7 @@ export function Login() {
           </div>
         )}
         <div class="row-wrap">
-          <a class="btn btn-primary" href={nextPath}>
+          <a class="btn btn-primary" href={bookingPath(nextPath)}>
             Continue
           </a>
           <button type="button" class="btn btn-secondary" disabled={busy} onClick={onSwitchAccount}>

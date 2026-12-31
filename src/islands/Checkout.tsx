@@ -1,3 +1,4 @@
+import { bookingPath, reviewing } from '../client/booking-path.ts';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   ApiClientError,
@@ -53,7 +54,7 @@ export function Checkout() {
   function openPass() {
     if (openingPass.current) return;
     openingPass.current = true;
-    location.replace('/ticket');
+    location.replace(bookingPath('/ticket'));
   }
 
   async function loadMe(): Promise<MeDto | null> {
@@ -147,7 +148,7 @@ export function Checkout() {
         void loadMe();
       },
       onAuthExpired: () => {
-        window.location.assign('/login?next=/checkout');
+        window.location.assign(bookingPath('/login?next=/checkout'));
       },
     });
     live.start();
@@ -321,7 +322,7 @@ export function Checkout() {
   if (!me) {
     return (
       <div class="notice notice-bad">
-        {error ?? 'Could not load your booking.'} <a href="/seats">Back to seats</a>
+        {error ?? 'Could not load your booking.'} <a href={bookingPath('/seats')}>Back to seats</a>
       </div>
     );
   }
@@ -336,7 +337,7 @@ export function Checkout() {
         <p class="muted" style="margin:0">
           Choose an available seat to start a 5-minute checkout hold.
         </p>
-        <a class="btn btn-primary" href="/seats">
+        <a class="btn btn-primary" href={bookingPath('/seats')}>
           Choose your seat
         </a>
       </div>
@@ -351,7 +352,7 @@ export function Checkout() {
           We’ll assign a seat when one becomes available. Keep the seat map open to see your
           position.
         </p>
-        <a class="btn btn-primary" href="/seats">
+        <a class="btn btn-primary" href={bookingPath('/seats')}>
           View waitlist
         </a>
       </div>
@@ -364,7 +365,7 @@ export function Checkout() {
         <p style="margin:0">
           Seat <strong>{claim.seat}</strong> · Lookup ref <strong>{me.ticketRef}</strong>
         </p>
-        <a class="btn btn-primary" href="/ticket">
+        <a class="btn btn-primary" href={bookingPath('/ticket')}>
           Open my pass
         </a>
       </div>
@@ -436,6 +437,12 @@ export function Checkout() {
           </ul>
 
           <p class="muted" style="margin:0;font-size:0.8125rem">
+            {reviewing && (
+              <strong>
+                Use 9000090000 if asked for a test number. Choose Netbanking, select an available
+                bank and choose Success or Failure on the test bank page.{' '}
+              </strong>
+            )}
             Pay before the timer ends. If you’ve already submitted payment, we’ll check with
             Razorpay for up to 90 more seconds. Please don’t pay twice.
           </p>
@@ -532,7 +539,7 @@ export function Checkout() {
 
       {!claim && (
         <div class="row-wrap">
-          <a class="btn btn-primary" href="/seats">
+          <a class="btn btn-primary" href={bookingPath('/seats')}>
             Choose another seat
           </a>
           <a class="btn btn-secondary" href="/help#refund">

@@ -1,4 +1,6 @@
 import type { Env, PaymentGatewayAdapter } from '../../worker/db.ts';
+import { REVIEW_NAME } from '../../worker/review.ts';
+import { sha256Hex } from '../../worker/limits.ts';
 import { ViveraEvent } from '../../worker/event.ts';
 import { apiSecurityHeaders, jsonOk } from '../../worker/headers.ts';
 import { buildSessionCookie } from '../../worker/identity.ts';
@@ -125,7 +127,7 @@ export default {
         return new Response('Forbidden', { status: 403 });
       }
       const stub = env.EVENT.get(
-        env.EVENT.idFromName('vivera-v1'),
+        env.EVENT.idFromName(url.searchParams.get('review') === '1' ? REVIEW_NAME : 'vivera-v1'),
       ) as unknown as DurableObjectStub<ViveraLocalEvent>;
 
       if (request.method === 'POST' && url.pathname === '/__local/login') {
@@ -140,7 +142,12 @@ export default {
           expiresMs: verified.expiresMs,
         });
         return jsonOk(res.data, res.nowMs, res.rev, 200, {
-          'Set-Cookie': buildSessionCookie(token, verified.expiresMs, res.nowMs),
+          'Set-Cookie': buildSessionCookie(
+            token,
+            verified.expiresMs,
+            res.nowMs,
+            url.searchParams.get('review') === '1',
+          ),
         });
       }
 
@@ -227,7 +234,13 @@ export default {
     }
 
     if (url.pathname.startsWith('/api/')) {
-      return handleApiRequest(request, env, ctx, {
+      const config = url.pathname.startsWith('/api/review/')
+        ? {
+            ...env,
+            REVIEW_ACCESS: String(Date.now() + 3600000) + ':' + (await sha256Hex('a'.repeat(43))),
+          }
+        : env;
+      return handleApiRequest(request, config, ctx, {
         createIdentity: () => sharedIdentity,
         allowAvailabilityCache: false,
       });

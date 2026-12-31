@@ -1,3 +1,4 @@
+import { bookingApi } from './booking-path.ts';
 import type { AvailabilityDto, ServerPushEvent } from '../shared/contract.ts';
 import { apiFetch, subscribeAuthLogout } from './api.ts';
 
@@ -168,7 +169,7 @@ export class LiveClient {
     }
 
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${proto}//${window.location.host}/api/live`;
+    const url = `${proto}//${window.location.host}${bookingApi('/api/live')}`;
     try {
       const ws = new WebSocket(url);
       this.ws = ws;

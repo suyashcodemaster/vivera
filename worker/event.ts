@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { bytesToBase64Url } from './limits.ts';
+import { REVIEW_NAME } from './review.ts';
 import { COMMAND_TTL_MS, RECOVER_THROTTLE_MS } from '../src/shared/clock.ts';
 import type { AdminSearchView, Gate, OfflineEventDto, SalesState } from '../src/shared/contract.ts';
 import { seatToGate, seatToLabel } from '../src/shared/seat.ts';
@@ -188,7 +189,7 @@ export class ViveraEvent extends DurableObject<Env> {
   private lastRecoverAtByClaim = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
-    const rehearsal = ctx.id.name === REHEARSAL_NAME;
+    const rehearsal = ctx.id.name === REHEARSAL_NAME || ctx.id.name === REVIEW_NAME;
     super(
       ctx,
       rehearsal

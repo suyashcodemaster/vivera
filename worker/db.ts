@@ -54,6 +54,7 @@ export interface Env {
   PASS_KEY?: string;
   OFFLINE_GATES?: string;
   BUILD_ID?: string;
+  REVIEW_ACCESS?: string;
   REHEARSAL_UID_SHA256?: string;
   REHEARSAL_UNTIL_MS?: string;
 }

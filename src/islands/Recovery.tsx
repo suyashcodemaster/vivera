@@ -1,3 +1,4 @@
+import { bookingPath } from '../client/booking-path.ts';
 import { useState } from 'preact/hooks';
 import { apiFetch, errorMessage, newIdempotencyKey } from '../client/api.ts';
 import type { RecoveryDto } from '../shared/contract.ts';
@@ -64,7 +65,7 @@ export function Recovery({ recovery, onRefreshed }: RecoveryProps) {
       )}
       <div class="row-wrap">
         {recovery.action === 'VIEW_PASS' && (
-          <a class="btn btn-primary" href="/ticket">
+          <a class="btn btn-primary" href={bookingPath('/ticket')}>
             Open my pass
           </a>
         )}

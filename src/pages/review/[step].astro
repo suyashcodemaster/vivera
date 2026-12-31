@@ -1,0 +1,14 @@
+---
+import Login from '../login.astro';
+import Seats from '../seats.astro';
+import Checkout from '../checkout.astro';
+import Ticket from '../ticket.astro';
+
+export function getStaticPaths() {
+  return ['login', 'seats', 'checkout', 'ticket'].map((step) => ({ params: { step } }));
+}
+const screens = { login: Login, seats: Seats, checkout: Checkout, ticket: Ticket };
+const Screen = screens[Astro.params.step as keyof typeof screens];
+---
+
+<Screen />

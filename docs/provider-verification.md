@@ -4,7 +4,16 @@
 
 **Public sales are in preview.** Test Mode prevents money moving. A successful checkout still creates a seat reservation and a pass in whichever inventory handled it. The hosted checks used separate inventory so the public event stayed empty.
 
-## Try it yourself
+## Book with a private invitation
+
+1. Open the complete link from the organizer in a normal browser. The invitation disappears from the address bar after use. Look for **Private review**. Each person should sign in with their own Google account or verify their email.
+2. Choose any free seat and hold it. Press **Pay ₹199**. Check that Razorpay shows **Test Mode**. Use `9000090000` if a contact number is requested.
+3. Choose **Netbanking** and an available bank. Allow the test bank window to open. Choose **Success** there. To test a retry first, choose **Failure** and retry during the same five-minute hold. Never enter real banking details.
+4. Save the test pass as a PNG. Reload **My pass** to confirm it persists. A confirmed account can revisit its pass, with one seat per account. Compare the same seat on the [public map](https://vivera.pages.dev/seats) in a different tab.
+
+Reviewers share a separate pool of 100 seats. Anyone with the invitation can sign in, so keep it private. Reopen the original link on another device or after seven days. Access ends at midnight IST after 20 February 2027, or sooner if revoked. No local setup, organizer credentials or API keys are needed.
+
+## Optional local regression checks
 
 1. [Sign in](https://vivera.pages.dev/login?next=/seats) with your own account. Explore the seating chart and [preview F04](https://vivera.pages.dev/seats?seat=F04). Public checkout is intentionally closed.
 2. To try the whole flow, use Node.js 24.19.0 in a fresh clone. Run `npm ci` followed by `npm run dev`. Open [local sign-in](http://127.0.0.1:8787/login?next=/seats), choose the Student A account and hold F04. Choose **Pay**, simulate a failure, then retry and simulate capture. The pass should show **F04 · Gate 2**. Save its PNG.
@@ -17,7 +26,7 @@ npm run test:e2e -- recover.spec.ts webhooks.spec.ts reserve.spec.ts
 
 The four tests cover two buyers racing for F04, a failed attempt followed by a successful retry, concurrent confirmations opening the pass once, and a closed checkout recovered by webhook followed by refund and QR rejection. These repeatable local tests use simulated identity and payment services. They require no API keys or organizer access.
 
-## Hosted checks on 31 December 2026 IST
+## Earlier organizer rehearsal on 31 December 2026 IST
 
 The deployed app used the configured Firebase project and Razorpay’s hosted Test Mode checkout with its netbanking test bank. Each order was for 19,900 paise (₹199). No real funds moved.
 
